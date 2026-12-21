@@ -1,0 +1,54 @@
+import { matchSummary, scorecard } from '@krikbuzz/cricket';
+import { BALL_PROJECTION, collections } from '@krikbuzz/store';
+import type { Db } from 'mongodb';
+import { notFound } from '../../common/http-error.ts';
+
+/** The most balls one reply can hold. The replay window is about 750. */
+const MAX_BALLS = 2000;
+
+export type MatchService = ReturnType<typeof createMatchService>;
+
+/** Read-only views of matches. The worker is the only writer. */
+export function createMatchService(db: Db) {
+  const { matches, balls } = collections(db);
+
+  async function liveMatch(id: string) {
+    const match = await matches.findOne({ _id: id });
+    if (!match?.state) throw notFound('MATCH_NOT_FOUND', 'There is no such match.');
+    return { ...match, state: match.state };
+  }
+
+  return {
+    async list() {
+      const all = await matches.find({ state: { $ne: null } }).toArray();
+      return all.map((m) => ({
+        id: m._id,
+        name: `${m.teams[0].name} vs ${m.teams[1].name}`,
+        status: m.status,
+        teams: m.teams.map(({ id, name, shortName }) => ({ id, name, shortName })),
+        lastSeq: m.lastSeq,
+        ...matchSummary(m.state!),
+      }));
+    },
+
+    /** Every ball after `since` within the replay window, oldest first. */
+    async ballsSince(id: string, since: number) {
+      const match = await liveMatch(id);
+      const oldestSeq = match.loopStarts[0]?.seq ?? 1;
+      const found = await balls
+        .find(
+          { matchId: match._id, seq: { $gt: Math.max(since, oldestSeq - 1), $lte: match.lastSeq } },
+          { sort: { seq: 1 }, limit: MAX_BALLS, projection: BALL_PROJECTION },
+        )
+        .toArray();
+      // since=0 asks for everything we keep, so it is never truncated.
+      const truncated = since > 0 && since < oldestSeq - 1;
+      return { balls: found, oldestSeq, ...(truncated ? { truncated } : {}) };
+    },
+
+    async scorecard(id: string) {
+      const match = await liveMatch(id);
+      return { matchId: match._id, lastSeq: match.lastSeq, ...scorecard(match.state) };
+    },
+  };
+}
