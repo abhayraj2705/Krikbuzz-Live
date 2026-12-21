@@ -2,6 +2,12 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    coverage: {
+      // The plan asks for 95% branch coverage of the scoring engine, and sets no target elsewhere.
+      include: ['packages/cricket/src/**/*.ts'],
+      exclude: ['**/*.test.ts', '**/test-helpers.ts', '**/index.ts', '**/types.ts'],
+      thresholds: { branches: 95 },
+    },
     projects: [
       { test: { name: 'unit', include: ['{apps,packages}/*/src/**/*.test.ts'] } },
       { test: { name: 'integration', include: ['tests/integration/**/*.test.ts'] } },
