@@ -1,0 +1,35 @@
+import type { ErrorReply } from '@krikbuzz/contracts';
+
+/** Every failed request becomes one of these: the API's own code, HTTP_<status>, or NETWORK (status 0). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function readError(res: Response): Promise<ApiError> {
+  try {
+    const { error } = (await res.json()) as ErrorReply;
+    return new ApiError(res.status, error.code, error.message);
+  } catch {
+    return new ApiError(res.status, `HTTP_${res.status}`, `The server replied with ${res.status}.`);
+  }
+}
+
+/** Fetches JSON from our own API. Paths are relative, because the app and API share one origin. */
+export async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, headers: { accept: 'application/json', ...init?.headers } });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'You seem to be offline.');
+  }
+  if (!res.ok) throw await readError(res);
+  return (await res.json()) as T;
+}
