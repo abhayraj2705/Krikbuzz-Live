@@ -43,7 +43,30 @@ apps/worker/src/
   scheduler/tick-loop.ts  runs the worker on absolute deadlines
 ```
 
-Unit tests sit next to the file they test, as `*.test.ts`.
+## Frontend layout
+
+The web app is React, Vite, Tailwind and TanStack Query. It is split by feature, the same way as the server: a feature owns its API calls, hooks and components, and `shared/` holds what several features use.
+
+```
+apps/web/src/
+  main.tsx                entry point
+  app/
+    App.tsx               the page shell
+    providers.tsx         the query client and other app-wide providers
+  features/
+    matches/
+      api.ts              fetchMatches and the useMatch hook
+      Scoreboard.tsx      the live score, with loading, error and empty states
+  shared/
+    api/http.ts           getJson and ApiError: one way to call the API
+    ui/                   Skeleton and ErrorState
+  styles/index.css        Tailwind
+  test/setup.ts           Testing Library setup
+```
+
+Later phases add `features/feed`, `predictions`, `leaderboard`, `chat`, `ask` and `auth` in the same shape. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
+
+Unit tests sit next to the file they test, as `*.test.ts` or `*.test.tsx`.
 
 ## How a ball is bowled
 

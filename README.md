@@ -2,7 +2,7 @@
 
 A real-time cricket match centre with AI. The brief is in [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) and the design is in [Krikbuzz_Live_Implementation_Plan.md](Krikbuzz_Live_Implementation_Plan.md).
 
-**Status:** phases 1 and 2 of 12 are done: accounts and roles, then the always-live demo match with its ball feed and scorecard. Deployment comes after phase 7, so there is no live link yet.
+**Status:** phases 1 and 2 of 12 are done: accounts and roles, then the always-live demo match with its ball feed and scorecard. The web app is set up, with a live scoreboard. Deployment comes after phase 7, so there is no live link yet.
 
 ## Develop
 
@@ -13,6 +13,7 @@ pnpm install
 pnpm db:up          # throwaway MongoDB on port 27018
 pnpm test           # unit and integration tests
 pnpm test:coverage  # unit tests, with the 95% branch target for the scoring engine
+pnpm dev:web        # the web app on http://localhost:5173, using the Compose stack for /api
 pnpm typecheck
 pnpm lint
 ```
