@@ -30,6 +30,8 @@ export interface WorkerDeps {
   simulate: (state: MatchState) => Delivery;
   now: () => number;
   log: (message: string, error?: unknown) => void;
+  /** Announces a stored ball, for example on Redis. Must not throw or block. */
+  publish?: (ball: Ball) => void;
 }
 
 /** Another writer moved the match on. Recover and carry on. */
@@ -129,6 +131,11 @@ export class MatchWorker {
       await this.#commit(ball, next);
       this.#state = next;
       this.#lastSeq = ball.seq;
+      try {
+        this.#deps.publish?.(ball);
+      } catch (error) {
+        this.#deps.log('Publish failed', error); // the ball is stored, and hubs will find it
+      }
       return ball;
     } catch (error) {
       // A duplicate seq means another writer got there first: the same as a conflict.

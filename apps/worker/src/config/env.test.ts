@@ -6,6 +6,7 @@ it('fills in defaults', () => {
     mongoUrl: 'mongodb://localhost',
     mongoDb: 'krikbuzz',
     tickMs: 2500,
+    redisUrl: null,
   });
 });
 

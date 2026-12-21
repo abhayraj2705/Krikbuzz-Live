@@ -1,0 +1,22 @@
+import type { Ball } from '@krikbuzz/store';
+import { Redis } from 'ioredis';
+
+/**
+ * Announces each stored ball on Redis. Fire and forget: the ball is already in MongoDB,
+ * and hubs find any ball Redis loses within half a second.
+ * With the offline queue off, a Redis outage fails publishes at once instead of piling them
+ * up, and every failure is caught, so it can never stop the match.
+ */
+export function createRedisPublisher(url: string, log: (message: string) => void) {
+  const redis = new Redis(url, { enableOfflineQueue: false, maxRetriesPerRequest: 1 });
+  redis.on('error', (error: Error) => log(`Redis publisher: ${error.message}`));
+  return {
+    // An arrow function, so it can be passed around on its own.
+    publish: (ball: Ball): void => {
+      redis.publish(`balls:${ball.matchId}`, JSON.stringify(ball)).catch((error: Error) => {
+        log(`Publish of ball ${ball.seq} failed: ${error.message}`);
+      });
+    },
+    close: () => redis.quit().then(() => undefined, () => redis.disconnect()),
+  };
+}
