@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { nextDeadline, runForever } from './loop.ts';
+import { nextDeadline, runForever } from './tick-loop.ts';
 
 it('keeps to absolute deadlines and never bowls a catch-up burst', () => {
   expect(nextDeadline(0, 40, 2500)).toBe(2500);

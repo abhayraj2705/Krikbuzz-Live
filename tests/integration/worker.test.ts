@@ -13,7 +13,7 @@ import {
 } from '@krikbuzz/cricket';
 import { collections, connect, type Store } from '@krikbuzz/store';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MatchWorker } from '../../apps/worker/src/worker.ts';
+import { MatchWorker } from '../../apps/worker/src/match/match-worker.ts';
 
 const MONGO_URL = process.env.TEST_MONGO_URL ?? 'mongodb://127.0.0.1:27018/?directConnection=true';
 let store: Store;
