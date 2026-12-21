@@ -1,0 +1,24 @@
+{
+  "name": "@krikbuzz/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "esbuild src/main.ts src/seed-admin.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --external:express --external:mongodb --external:jsonwebtoken --external:@node-rs/argon2"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongodb": "^7.10.1"
+  },
+  "devDependencies": {
+    "@krikbuzz/contracts": "workspace:*",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "esbuild": "^0.28.0",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  }
+}
