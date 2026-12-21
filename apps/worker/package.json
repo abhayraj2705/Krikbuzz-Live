@@ -1,0 +1,20 @@
+{
+  "name": "@krikbuzz/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --external:mongodb"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.1"
+  },
+  "devDependencies": {
+    "@krikbuzz/cricket": "workspace:*",
+    "@krikbuzz/store": "workspace:*",
+    "esbuild": "^0.28.0",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  }
+}
