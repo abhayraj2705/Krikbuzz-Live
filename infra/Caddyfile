@@ -1,0 +1,11 @@
+{$SITE_ADDRESS::80} {
+	handle /api/* {
+		reverse_proxy server:3000
+	}
+	handle /ws {
+		reverse_proxy server:3000
+	}
+	handle {
+		respond "Krikbuzz Live: the web app arrives in phase 4."
+	}
+}
