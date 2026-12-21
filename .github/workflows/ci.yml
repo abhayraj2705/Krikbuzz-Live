@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [typecheck, lint, "test:coverage", build]
+        task: [typecheck, lint, "test:coverage", "test:web", build]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
