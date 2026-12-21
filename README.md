@@ -2,7 +2,7 @@
 
 A real-time cricket match centre with AI. The brief is in [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) and the design is in [Krikbuzz_Live_Implementation_Plan.md](Krikbuzz_Live_Implementation_Plan.md).
 
-**Status:** phase 1 of 12 (health, signup, login, roles). Deployment comes after phase 7, so there is no live link yet.
+**Status:** phases 1 and 2 of 12 are done: accounts and roles, then the always-live demo match with its ball feed and scorecard. Deployment comes after phase 7, so there is no live link yet.
 
 ## Develop
 
@@ -12,6 +12,7 @@ Needs Node 22.13 or later, pnpm 9 and Docker.
 pnpm install
 pnpm db:up          # throwaway MongoDB on port 27018
 pnpm test           # unit and integration tests
+pnpm test:coverage  # unit tests, with the 95% branch target for the scoring engine
 pnpm typecheck
 pnpm lint
 ```
@@ -41,6 +42,11 @@ On a Linux server with Docker, and a domain pointing at it with ports 80 and 443
 MongoDB has no public port.
 
 ## Assumptions
+
+- The demo match loops forever: 20 overs a side, a ball every 2.5 s (`TICK_MS`), about 10 minutes a match.
+- `GET /balls` and replay keep only the last three matches (about 30 minutes). See [docs/API.md](docs/API.md).
+- Commentary is a plain template line until the AI work in phase 6.
+- v1 does not simulate free hits, or byes and leg byes off a no-ball.
 
 - Passwords need at least 6 characters.
 - `demo` is the only match. For an admin, `simulate` on it answers "already running".

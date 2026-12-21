@@ -68,6 +68,7 @@ krikbuzz-live/
     worker/     simulator, scoring, AI jobs
   packages/
     cricket/    pure applyBall(), scoring rules, simulator logic
+    store/      MongoDB collections, document types and indexes shared by server and worker
     contracts/  Zod schemas and types for REST and WS
     ai/         provider adapter, prompts, validators, line bank
   tests/          unit tests sit next to the code as *.test.ts
@@ -91,7 +92,7 @@ krikbuzz-live/
 | Collection | Main fields |
 |---|---|
 | `users` | `email`, `passwordHash`, `name`, `role: fan\|admin` |
-| `matches` | `_id` (string, such as `demo`), `teams`, `status`, `loop`, `lastSeq`, `state`, `stateVersion`, `loopFirstSeq` for retained loops |
+| `matches` | `_id` (string, such as `demo`), `teams`, `status`, `loop`, `lastSeq`, `state`, `stateVersion`, `loopStarts: [{loop, seq}]` for the retained loops |
 | `balls` | see the ball JSON below, plus `expiresAt` |
 | `overs` | `matchId`, `loop`, `innings`, `over`, `status`, `runs`, `lockedAt`, `endedAt`, `expiresAt` |
 | `predictions` | over key, `userId`, `bucket`, `status`, `points`, `createdAt`, `expiresAt` |
@@ -100,7 +101,7 @@ krikbuzz-live/
 
 - `matches.state` holds the full `applyBall` state: both innings' batting and bowling cards, fall of wickets, extras, boundaries, striker and bowler. It is written in the same transaction as the ball.
 - Balls are the source of truth. `state` is a cache that can be rebuilt.
-- To read one loop's balls, use the `seq` range from `loopFirstSeq`, so the existing index covers it.
+- To read one loop's balls, use the `seq` range from `loopStarts`, so the existing index covers it.
 
 ### Indexes
 
@@ -141,7 +142,7 @@ prediction:  pending -> accepted -> scored | void
   "runs": 1, "batRuns": 1, "extras": 0, "extraType": null,
   "shot": "drive", "zone": "cover", "length": "full",
   "wicket": null,
-  "overComplete": false, "inningsComplete": false, "matchComplete": false,
+  "overRuns": 3, "overComplete": false, "inningsComplete": false, "matchComplete": false,
   "score": { "runs": 112, "wickets": 3, "legalBalls": 88,
              "overs": "14.4", "runRate": 7.64, "target": null },
   "commentary": "Rao leans into the drive and they jog a single.",
@@ -152,6 +153,8 @@ prediction:  pending -> accepted -> scored | void
 
 - **Over numbering.** Fans see normal cricket notation: the first ball is `0.1`, the sixth is `0.6`, and the scoreboard then reads `1.0`. In the API, `over` counts overs from 1, so over 1 is balls `0.1` to `0.6`. Predictions use the same number.
 - `overText` labels the delivery (`0.6`), while `score.overs` is the total bowled (`1.0`). A wide or no-ball has the same label as the ball that replaces it.
+- `overRuns` is the team total for the over so far, extras included.
+- Until phase 6, `commentary` is a plain template line and `commentarySource` is `template`.
 - `runs` is the team total for the ball. `extraType` is `wide | noball | bye | legbye | null`.
 - `wicket` is `{kind, playerOutId, bowlerCredited, newBatterId, strikerAfterId}` or `null`. `newBatterId` and `strikerAfterId` are `null` when the innings ends.
 - Player names are invented. Do not use real players.
@@ -218,7 +221,7 @@ every TICK_MS against an absolute deadline, never overlapping:
 
 ### Starting a match and rolling over
 `rollover()` runs on first boot and on the tick after a match ends, just before the new match's first ball. It is one transaction, guarded by the current `loop` and `lastSeq`:
-1. Set `loop` + 1, a fresh `state`, and record `loopFirstSeq` as `lastSeq + 1`. `lastSeq` does not change.
+1. Set `loop` + 1, a fresh `state`, and append `{loop, seq: lastSeq + 1}` to `loopStarts`, keeping the last three. `lastSeq` does not change.
 2. Create all 40 overs of the new loop as `open`, skipping any that exist.
 3. Create over 1 of innings 1 for the loop after that, so its predictions can open during innings 2.
 
