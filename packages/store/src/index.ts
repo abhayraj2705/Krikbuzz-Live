@@ -1,0 +1,101 @@
+import type { BallFacts, MatchState, Team } from '@krikbuzz/cricket';
+import { type Db, MongoClient } from 'mongodb';
+
+const DAY_MS = 86_400_000;
+export const BALL_TTL_MS = 14 * DAY_MS;
+export const OVER_TTL_MS = 7 * DAY_MS;
+/** Loops kept in the replay window: the current one and the two before it. */
+export const RETAIN_LOOPS = 3;
+
+export interface LoopStart {
+  loop: number;
+  /** seq of the loop's first ball. */
+  seq: number;
+}
+
+export interface MatchDoc {
+  _id: string;
+  teams: [Team, Team];
+  status: 'live';
+  loop: number;
+  /** seq of the newest ball. Never resets. */
+  lastSeq: number;
+  /** The last RETAIN_LOOPS loops, oldest first. The first entry starts the replay window. */
+  loopStarts: LoopStart[];
+  /** A cache of the current loop's balls replayed. Null before the first loop starts. */
+  state: MatchState | null;
+  stateVersion: number;
+  createdAt: Date;
+}
+
+export type CommentarySource = 'template' | 'bank' | 'live';
+
+export interface Ball extends BallFacts {
+  type: 'ball';
+  matchId: string;
+  seq: number;
+  loop: number;
+  commentary: string;
+  commentarySource: CommentarySource;
+  createdAt: Date;
+}
+
+export interface BallDoc extends Ball {
+  expiresAt: Date;
+}
+
+export type OverStatus = 'open' | 'locked' | 'completed' | 'scored' | 'void';
+
+export interface OverKey {
+  matchId: string;
+  loop: number;
+  innings: number;
+  over: number;
+}
+
+export interface OverDoc extends OverKey {
+  status: OverStatus;
+  /** Team runs in the over, extras included. Set when it completes. */
+  runs: number | null;
+  lockedAt: Date | null;
+  endedAt: Date | null;
+  expiresAt: Date;
+}
+
+export const collections = (db: Db) => ({
+  matches: db.collection<MatchDoc>('matches'),
+  balls: db.collection<BallDoc>('balls'),
+  overs: db.collection<OverDoc>('overs'),
+});
+
+/** Fields stored for housekeeping that the API never returns. */
+export const BALL_PROJECTION = { _id: 0, expiresAt: 0 } as const;
+
+export async function ensureIndexes(db: Db): Promise<void> {
+  const { balls, overs } = collections(db);
+  await Promise.all([
+    balls.createIndex({ matchId: 1, seq: 1 }, { unique: true }),
+    balls.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    overs.createIndex({ matchId: 1, loop: 1, innings: 1, over: 1 }, { unique: true }),
+    overs.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+  ]);
+}
+
+export interface Store {
+  client: MongoClient;
+  db: Db;
+  close: () => Promise<void>;
+}
+
+export async function connect(url: string, name: string): Promise<Store> {
+  const client = new MongoClient(url, { serverSelectionTimeoutMS: 10_000 });
+  try {
+    await client.connect();
+    const db = client.db(name);
+    await ensureIndexes(db);
+    return { client, db, close: () => client.close() };
+  } catch (error) {
+    await client.close();
+    throw error;
+  }
+}

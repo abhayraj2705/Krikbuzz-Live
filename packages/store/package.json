@@ -1,0 +1,11 @@
+{
+  "name": "@krikbuzz/store",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@krikbuzz/cricket": "workspace:*",
+    "mongodb": "^7.10.1"
+  }
+}
