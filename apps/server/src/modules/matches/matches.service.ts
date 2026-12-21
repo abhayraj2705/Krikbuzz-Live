@@ -1,3 +1,4 @@
+import type { MatchListItem } from '@krikbuzz/contracts';
 import { matchSummary, scorecard } from '@krikbuzz/cricket';
 import { BALL_PROJECTION, collections } from '@krikbuzz/store';
 import type { Db } from 'mongodb';
@@ -19,7 +20,7 @@ export function createMatchService(db: Db) {
   }
 
   return {
-    async list() {
+    async list(): Promise<MatchListItem[]> {
       const all = await matches.find({ state: { $ne: null } }).toArray();
       return all.map((m) => ({
         id: m._id,
