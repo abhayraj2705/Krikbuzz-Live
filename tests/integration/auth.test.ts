@@ -3,8 +3,8 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/server/src/app.ts';
-import { connect, type Database } from '../../apps/server/src/db.ts';
-import { seedAdmin } from '../../apps/server/src/users.ts';
+import { connect, type Database } from '../../apps/server/src/db/connect.ts';
+import { createUserRepository } from '../../apps/server/src/modules/users/user.repository.ts';
 import { client } from '../http.ts';
 
 const MONGO_URL = process.env.TEST_MONGO_URL ?? 'mongodb://127.0.0.1:27018/?directConnection=true';
@@ -128,7 +128,7 @@ describe('simulate', () => {
   const path = '/api/matches/demo/simulate';
   const adminLogin = { email: 'admin@example.com', password: 'admin-password' };
   const adminToken = async () => {
-    await seedAdmin(database.db, { ...adminLogin, name: 'Admin' });
+    await createUserRepository(database.db).upsertAdmin({ ...adminLogin, name: 'Admin' });
     return (await api('POST', '/api/auth/login', adminLogin)).body.token;
   };
 
@@ -169,7 +169,7 @@ describe('simulate', () => {
 
   it('can be seeded twice, and the second password wins', async () => {
     await adminToken();
-    await seedAdmin(database.db, { ...adminLogin, password: 'second-password', name: 'Admin' });
+    await createUserRepository(database.db).upsertAdmin({ ...adminLogin, password: 'second-password', name: 'Admin' });
     expect((await api('POST', '/api/auth/login', adminLogin)).status).toBe(401);
     expect((await api('POST', '/api/auth/login', { ...adminLogin, password: 'second-password' })).status).toBe(200);
   });

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "esbuild src/main.ts src/seed-admin.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --external:express --external:mongodb --external:jsonwebtoken --external:@node-rs/argon2"
+    "build": "esbuild src/main.ts src/scripts/seed-admin.ts --bundle --outbase=src --platform=node --target=node22 --format=esm --outdir=dist --external:express --external:mongodb --external:jsonwebtoken --external:@node-rs/argon2"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

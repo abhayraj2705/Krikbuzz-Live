@@ -1,10 +1,12 @@
 import { createApp } from './app.ts';
-import { loadConfig } from './config.ts';
-import { connect } from './db.ts';
+import { loadConfig } from './config/env.ts';
+import { connect } from './db/connect.ts';
 
 const config = loadConfig(process.env);
 const database = await connect(config.mongoUrl, config.mongoDb);
-const server = createApp({ db: database.db, jwtSecret: config.jwtSecret, now: Date.now }).listen(config.port, (error) => {
+const app = createApp({ db: database.db, jwtSecret: config.jwtSecret, now: Date.now });
+
+const server = app.listen(config.port, (error) => {
   if (error) throw error;
   console.log(`Listening on port ${config.port}`);
 });

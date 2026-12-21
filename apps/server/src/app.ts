@@ -1,32 +1,37 @@
 import express from 'express';
-import { type AuthDeps, createAuth } from './auth.ts';
-import { errorHandler, HttpError } from './errors.ts';
-import { createMatchRoutes } from './matches.ts';
+import type { Db } from 'mongodb';
+import { createAuthGuards } from './middleware/auth.ts';
+import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
+import { authRoutes } from './modules/auth/auth.routes.ts';
+import { createAuthService } from './modules/auth/auth.service.ts';
+import { createTokenService } from './modules/auth/token.service.ts';
+import { healthRoutes } from './modules/health/health.routes.ts';
+import { matchRoutes } from './modules/matches/matches.routes.ts';
+import { createMatchService } from './modules/matches/matches.service.ts';
+import { createUserRepository } from './modules/users/user.repository.ts';
 
-export function createApp(deps: AuthDeps) {
+export interface AppDeps {
+  db: Db;
+  jwtSecret: string;
+  /** The clock, passed in so tests can move it. */
+  now: () => number;
+}
+
+/** Builds the Express app. Everything it depends on is passed in, so tests can supply their own. */
+export function createApp({ db, jwtSecret, now }: AppDeps) {
+  const users = createUserRepository(db);
+  const tokens = createTokenService({ secret: jwtSecret, now });
+  const guards = createAuthGuards({ users, tokens });
+
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '10kb' }));
 
-  const auth = createAuth(deps);
+  app.use('/api/health', healthRoutes());
+  app.use('/api/auth', authRoutes(createAuthService({ users, tokens, now })));
+  app.use('/api/matches', matchRoutes(createMatchService(db), guards));
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
-  });
-
-  app.use('/api/auth', auth.router);
-  app.use('/api/matches', createMatchRoutes(deps.db));
-
-  app.post('/api/matches/:id/simulate', async (req, res) => {
-    await auth.requireAdmin(req);
-    if (req.params.id !== 'demo') throw new HttpError(404, 'MATCH_NOT_FOUND', 'There is no such match.');
-    // The demo match always runs. This must never pause or reset it.
-    res.json({ matchId: 'demo', status: 'already running' });
-  });
-
-  app.use(() => {
-    throw new HttpError(404, 'NOT_FOUND', 'There is nothing at this address.');
-  });
+  app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
 }

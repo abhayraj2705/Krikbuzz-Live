@@ -24,7 +24,7 @@ pnpm lint
 3. Create the admin. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your shell, then run:
 
    ```bash
-   docker compose -f infra/docker-compose.yml exec -T -e ADMIN_EMAIL -e ADMIN_PASSWORD server node dist/seed-admin.js
+   docker compose -f infra/docker-compose.yml exec -T -e ADMIN_EMAIL -e ADMIN_PASSWORD server node dist/scripts/seed-admin.js
    ```
 
 4. With the same two variables and `TARGET_URL` set (for example `http://localhost`), run `pnpm test:contract`.
