@@ -47,7 +47,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Make throwaway secrets
         run: |
-          for name in JWT_SECRET MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD MONGO_KEYFILE; do
+          for name in JWT_SECRET MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD MONGO_KEYFILE REDIS_PASSWORD; do
             echo "$name=$(openssl rand -hex 32)"
           done > infra/.env
           echo "HTTP_PORT=8080" >> infra/.env
