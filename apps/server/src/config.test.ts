@@ -1,0 +1,21 @@
+import { expect, it } from 'vitest';
+import { loadConfig } from './config.ts';
+
+const valid = { MONGO_URL: 'mongodb://localhost', JWT_SECRET: 's'.repeat(32) };
+
+it('fills in defaults', () => {
+  expect(loadConfig(valid)).toEqual({
+    port: 3000,
+    mongoUrl: 'mongodb://localhost',
+    mongoDb: 'krikbuzz',
+    jwtSecret: valid.JWT_SECRET,
+  });
+});
+
+it.each([
+  ['a missing secret', { MONGO_URL: valid.MONGO_URL }, /JWT_SECRET/],
+  ['a short secret', { ...valid, JWT_SECRET: 'short' }, /JWT_SECRET/],
+  ['a missing database', { JWT_SECRET: valid.JWT_SECRET }, /MONGO_URL/],
+])('refuses to start with %s', (_label, env, message) => {
+  expect(() => loadConfig(env)).toThrow(message);
+});
