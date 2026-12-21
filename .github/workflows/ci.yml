@@ -1,0 +1,59 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [typecheck, lint, "test:unit", build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run ${{ matrix.task }}
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:up
+      - run: pnpm test:integration
+
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TARGET_URL: http://localhost:8080
+      ADMIN_EMAIL: admin@example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Make throwaway secrets
+        run: |
+          for name in JWT_SECRET MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD MONGO_KEYFILE; do
+            echo "$name=$(openssl rand -hex 32)"
+          done > infra/.env
+          echo "HTTP_PORT=8080" >> infra/.env
+          echo "ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+      - run: docker compose -f infra/docker-compose.yml up -d --build --wait
+      - run: docker compose -f infra/docker-compose.yml exec -T -e ADMIN_EMAIL -e ADMIN_PASSWORD server node dist/seed-admin.js
+      - run: pnpm test:contract
+      - if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --tail 100
