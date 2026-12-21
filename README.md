@@ -2,7 +2,7 @@
 
 A real-time cricket match centre with AI. The brief is in [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) and the design is in [Krikbuzz_Live_Implementation_Plan.md](Krikbuzz_Live_Implementation_Plan.md).
 
-**Status:** phases 1 and 2 of 12 are done: accounts and roles, then the always-live demo match with its ball feed and scorecard. The web app is set up, with a live scoreboard. Deployment comes after phase 7, so there is no live link yet.
+**Status:** phases 1 to 3 of 12 are done: accounts and roles; the always-live demo match with its ball feed and scorecard; and the WebSocket feed with replay on reconnect. The web app is set up, with a live scoreboard. Deployment comes after phase 7, so there is no live link yet.
 
 ## Develop
 
@@ -10,7 +10,7 @@ Needs Node 22.13 or later, pnpm 9 and Docker.
 
 ```bash
 pnpm install
-pnpm db:up          # throwaway MongoDB on port 27018
+pnpm db:up          # throwaway MongoDB on port 27018 and Redis on 6380
 pnpm test           # unit and integration tests
 pnpm test:coverage  # unit tests, with the 95% branch target for the scoring engine
 pnpm dev:web        # the web app on http://localhost:5173, using the Compose stack for /api
@@ -31,6 +31,14 @@ pnpm lint
 4. With the same two variables and `TARGET_URL` set (for example `http://localhost`), run `pnpm test:contract`.
 
 On Windows, if the build asks for `--allow=fs.read`, open the folder with a capital drive letter (`C:\`, not `c:\`).
+
+## Load test
+
+With the stack running, this connects 50 clients for 60 s and checks that every client gets every ball within 1 s, with no gaps or repeats. A third number makes each client reconnect about that often.
+
+```bash
+TARGET_URL=http://localhost:8080 node --experimental-strip-types tests/load/fanout.ts 50 60
+```
 
 ## Deploy
 

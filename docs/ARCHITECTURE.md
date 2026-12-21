@@ -3,9 +3,9 @@
 What exists today. The full design is in the [implementation plan](../Krikbuzz_Live_Implementation_Plan.md).
 
 ```
-client -> Caddy (HTTPS, one origin) -> server (Express) --+
-                                                          +--> MongoDB (one-node replica set)
-                                       worker (one only) -+
+client -> Caddy (HTTPS, one origin) -> server (Express + WebSocket hub) <--- Redis pub/sub <--- worker (one only)
+                                                    |                                              |
+                                                    +---------------> MongoDB <--------------------+
 ```
 
 - `packages/cricket`: the scoring engine and simulator. No I/O. `applyBall(state, delivery)` is the one definition of scoring, used by the worker, recovery and the tests.
@@ -29,6 +29,12 @@ apps/server/src/
   middleware/
     auth.ts               requireUser and requireAdmin
     error-handler.ts      the JSON error reply, and 404 for unknown routes
+  realtime/
+    gateway.ts            WebSocket upgrades on /ws, ping and shutdown
+    match-hub.ts          one match's gap-free head and per-client cursors
+    ball-ring.ts          the replay window in memory
+    ball-source.ts        reads balls from MongoDB
+    redis-subscriber.ts   passes Redis messages to the hubs
   modules/
     health/               GET /api/health
     auth/                 signup and login routes, AuthService, TokenService, LoginThrottle
@@ -41,6 +47,7 @@ apps/worker/src/
   config/env.ts           reads and checks environment variables
   match/match-worker.ts   bowls, rolls over and recovers the match
   scheduler/tick-loop.ts  runs the worker on absolute deadlines
+  publish/redis-publisher.ts  announces stored balls on Redis
 ```
 
 ## Frontend layout
@@ -67,6 +74,17 @@ apps/web/src/
 Later phases add `features/feed`, `predictions`, `leaderboard`, `chat`, `ask` and `auth` in the same shape. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
 
 Unit tests sit next to the file they test, as `*.test.ts` or `*.test.tsx`.
+
+## How a ball reaches fans
+
+MongoDB is the truth; Redis only says that a new ball exists. Losing a Redis message never loses a ball.
+
+1. After the worker stores a ball, it publishes it on Redis without waiting. A failed publish is logged and ignored.
+2. Each server keeps one hub per match: the replay window in memory, as a gap-free run of balls up to `head`.
+3. A ball from Redis with seq `head + 1` is appended. A duplicate is ignored. Anything else means a message was lost, so the hub reads the missing balls from MongoDB. It also checks MongoDB every 500 ms, which catches a lost last message.
+4. Each connection has one cursor. Sending moves the cursor forward through the ring, in batches, with no `await` inside the loop. So a client always gets missed balls before live ones, never twice, and a live ball cannot jump ahead of a replay.
+
+Tested with 50 clients through Caddy for 60 s: p99 latency 53 ms, no gaps or repeats. Also tested while clients reconnected about every 8 s, and while Redis, the worker and the server were each restarted.
 
 ## How a ball is bowled
 

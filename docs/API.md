@@ -62,6 +62,24 @@ A ball:
 - `overRuns` is the team total for the over so far, extras included.
 - `score` is the score after this ball.
 
+## WebSocket
+
+Connect to `/ws?matchId=demo&since=<seq>`. Every message is JSON. A ball is exactly the same object as in `GET /balls`.
+
+| `since` | What you get |
+|---|---|
+| Missing | New balls only |
+| `0` | Every ball in the replay window, then new ones |
+| A seq in the window | Every ball after it, in order, then new ones |
+| Older than the window | `{"type":"reset","reason":"expired","oldestSeq":n}`, then the whole window |
+| Ahead of the server | `{"type":"reset","reason":"ahead","head":n}`, then new balls |
+| Not a whole number, or no `matchId` | The socket closes with code 1008 |
+
+- A reconnecting client sends the last `seq` it has. Missed balls always arrive before live ones, each exactly once.
+- After a `reset`, set your last seq to `oldestSeq - 1` or `head`, or your gap check will keep reconnecting.
+- The server pings every 25 s and drops a client that misses a pong. It closes sockets with 1012 when it restarts: reconnect with your last `seq`.
+- A client that cannot keep up (over 1 MB waiting to be sent for 10 s) is dropped. Reconnect to catch up.
+
 ## Scorecard
 
 `{matchId, lastSeq, loop, complete, result, teams, current, innings}`. `current` names the striker, non-striker and bowler. Each innings has its `score`, `extras`, batting card, bowling card, fall of wickets and the players yet to bat.
