@@ -9,6 +9,7 @@ it('fills in defaults', () => {
     mongoUrl: 'mongodb://localhost',
     mongoDb: 'krikbuzz',
     jwtSecret: valid.JWT_SECRET,
+    redisUrl: null,
   });
 });
 
