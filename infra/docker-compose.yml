@@ -18,7 +18,8 @@ services:
   server:
     build:
       context: ..
-      dockerfile: apps/server/Dockerfile
+      dockerfile: infra/app.Dockerfile
+      args: { APP: server }
     restart: always
     init: true
     environment:
@@ -31,6 +32,19 @@ services:
       interval: 3s
       timeout: 5s
       retries: 20
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/app.Dockerfile
+      args: { APP: worker }
+    restart: always
+    init: true
+    environment:
+      MONGO_URL: mongodb://krikbuzz:${MONGO_APP_PASSWORD:?}@mongo:27017/krikbuzz?replicaSet=rs0
+      TICK_MS: ${TICK_MS:-2500}
+    depends_on:
+      mongo: { condition: service_healthy }
 
   mongo:
     image: mongo:8.0
