@@ -15,6 +15,36 @@ client -> Caddy (HTTPS, one origin) -> server (Express) --+
 - `apps/worker`: bowls a ball every 2.5 s against absolute deadlines.
 - `tests/integration`: the apps against a real MongoDB. `tests/contract`: any running deployment, over HTTP.
 
+## Backend layout
+
+The server is split by feature. Inside each feature, routes handle HTTP, services hold the logic, and repositories own the database. Every part receives what it needs as arguments, so tests can pass in a real database and a fake clock.
+
+```
+apps/server/src/
+  main.ts                 start-up and graceful shutdown
+  app.ts                  builds the Express app and wires the parts together
+  config/env.ts           reads and checks environment variables
+  db/connect.ts           connects to MongoDB and creates indexes
+  common/                 HttpError and request validation
+  middleware/
+    auth.ts               requireUser and requireAdmin
+    error-handler.ts      the JSON error reply, and 404 for unknown routes
+  modules/
+    health/               GET /api/health
+    auth/                 signup and login routes, AuthService, TokenService, LoginThrottle
+    users/                the user model and UserRepository
+    matches/              match, ball and scorecard routes, MatchService, query schemas
+  scripts/seed-admin.ts   creates or resets the admin
+
+apps/worker/src/
+  main.ts                 start-up and graceful shutdown
+  config/env.ts           reads and checks environment variables
+  match/match-worker.ts   bowls, rolls over and recovers the match
+  scheduler/tick-loop.ts  runs the worker on absolute deadlines
+```
+
+Unit tests sit next to the file they test, as `*.test.ts`.
+
 ## How a ball is bowled
 
 1. If the last ball ended the match, start the next one. One transaction sets the new loop and state and opens its 40 overs.
