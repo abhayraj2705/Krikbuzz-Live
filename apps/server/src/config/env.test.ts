@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { loadConfig } from './config.ts';
+import { loadConfig } from './env.ts';
 
 const valid = { MONGO_URL: 'mongodb://localhost', JWT_SECRET: 's'.repeat(32) };
 
