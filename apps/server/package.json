@@ -5,13 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "esbuild src/main.ts src/scripts/seed-admin.ts --bundle --outbase=src --platform=node --target=node22 --format=esm --outdir=dist --external:express --external:mongodb --external:jsonwebtoken --external:@node-rs/argon2"
+    "build": "esbuild src/main.ts src/scripts/seed-admin.ts --bundle --outbase=src --platform=node --target=node22 --format=esm --outdir=dist --external:express --external:mongodb --external:jsonwebtoken --external:@node-rs/argon2 --external:ws --external:ioredis"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
     "express": "^5.3.0",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
-    "mongodb": "^7.10.1"
+    "mongodb": "^7.10.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@krikbuzz/contracts": "workspace:*",
@@ -19,6 +21,7 @@
     "@krikbuzz/store": "workspace:*",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "@types/ws": "^8.18.2",
     "esbuild": "^0.28.0",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"

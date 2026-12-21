@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --external:mongodb"
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --external:mongodb --external:ioredis"
   },
   "dependencies": {
+    "ioredis": "^6.2.0",
     "mongodb": "^7.10.1"
   },
   "devDependencies": {
