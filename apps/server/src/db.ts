@@ -1,20 +1,15 @@
-import { type Db, MongoClient } from 'mongodb';
+import { connect as connectStore, type Store } from '@krikbuzz/store';
 import { ensureUserIndexes } from './users.ts';
 
-export interface Database {
-  db: Db;
-  close: () => Promise<void>;
-}
+export type Database = Store;
 
 export async function connect(url: string, name: string): Promise<Database> {
-  const client = new MongoClient(url, { serverSelectionTimeoutMS: 10_000 });
+  const store = await connectStore(url, name);
   try {
-    await client.connect();
-    const db = client.db(name);
-    await ensureUserIndexes(db);
-    return { db, close: () => client.close() };
+    await ensureUserIndexes(store.db);
+    return store;
   } catch (error) {
-    await client.close();
+    await store.close();
     throw error;
   }
 }

@@ -1,6 +1,7 @@
 import express from 'express';
 import { type AuthDeps, createAuth } from './auth.ts';
 import { errorHandler, HttpError } from './errors.ts';
+import { createMatchRoutes } from './matches.ts';
 
 export function createApp(deps: AuthDeps) {
   const app = express();
@@ -14,6 +15,7 @@ export function createApp(deps: AuthDeps) {
   });
 
   app.use('/api/auth', auth.router);
+  app.use('/api/matches', createMatchRoutes(deps.db));
 
   app.post('/api/matches/:id/simulate', async (req, res) => {
     await auth.requireAdmin(req);
