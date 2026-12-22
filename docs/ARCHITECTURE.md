@@ -58,20 +58,28 @@ The web app is React, Vite, Tailwind and TanStack Query. It is split by feature,
 apps/web/src/
   main.tsx                entry point
   app/
-    App.tsx               the page shell
+    App.tsx               the app: providers and the match screen
     providers.tsx         the query client and other app-wide providers
   features/
     matches/
       api.ts              fetchMatches and the useMatch hook
-      Scoreboard.tsx      the live score, with loading, error and empty states
+      MatchScreen.tsx     scoreboard on top, feed below; opens the feed 24 balls back
+      Scoreboard.tsx      the score, kept current by live balls, and this over
+    feed/
+      useLiveFeed.ts      the WebSocket feed as React state
+      feed-state.ts       which balls to keep, ball labels, what to announce
+      Feed.tsx            ball by ball; follows new balls only while at the bottom
+      ConnectionBanner.tsx  reconnecting and offline lines
+      Announcer.tsx       the one screen reader status line
   shared/
     api/http.ts           getJson and ApiError: one way to call the API
+    realtime/feed-connection.ts  the socket: order, gaps, resets, reconnects
     ui/                   Skeleton and ErrorState
   styles/index.css        Tailwind
   test/setup.ts           Testing Library setup
 ```
 
-Later phases add `features/feed`, `predictions`, `leaderboard`, `chat`, `ask` and `auth` in the same shape. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
+Later phases add `predictions`, `leaderboard`, `chat`, `ask` and `auth` in the same shape. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
 
 Unit tests sit next to the file they test, as `*.test.ts` or `*.test.tsx`.
 
@@ -85,6 +93,19 @@ MongoDB is the truth; Redis only says that a new ball exists. Losing a Redis mes
 4. Each connection has one cursor. Sending moves the cursor forward through the ring, in batches, with no `await` inside the loop. So a client always gets missed balls before live ones, never twice, and a live ball cannot jump ahead of a replay.
 
 Tested with 50 clients through Caddy for 60 s: p99 latency 53 ms, no gaps or repeats. Also tested while clients reconnected about every 8 s, and while Redis, the worker and the server were each restarted.
+
+### The client side of the feed
+
+`FeedConnection` hands each ball to the app exactly once and in `seq` order. It knows nothing of React, so it is tested with a fake socket and fake timers.
+
+- It remembers the last `seq` it delivered. A ball at or below it is a duplicate and is dropped. A ball above `last + 1` is a gap: it reconnects at once with `since=last`.
+- Opened with `since` missing, the first ball sets the starting point, so a first `seq` of 5000 is not a gap. A `reset` moves the last `seq` to `oldestSeq - 1` or `head`, so its own gap check cannot loop.
+- It reconnects after 8 s with no message, when the network returns, and when the tab becomes visible while not live. After a drop it waits 1 s, then 2, 4 and so on up to 15 s, each scaled by a random 50-100%, so a restarted server is not hit by every phone at once. A ball in order resets the wait.
+- While the browser is offline it does not retry; it shows "offline" with the time of the last ball, and keeps the last score on screen.
+
+The match reply names the batting side and the result, which a ball does not carry. So the scoreboard takes its score from the newest ball while it continues the same innings, and the screen fetches the match again when an innings ends. It still polls every 30 s as a safety net.
+
+The feed is not a live region: a ball every 2.5 s would drown a screen reader. One polite status line reads wickets, over ends and the result, and every ball if the fan ticks "Announce every ball".
 
 ## How a ball is bowled
 

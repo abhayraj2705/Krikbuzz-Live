@@ -2,7 +2,7 @@
 
 A real-time cricket match centre with AI. The brief is in [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) and the design is in [Krikbuzz_Live_Implementation_Plan.md](Krikbuzz_Live_Implementation_Plan.md).
 
-**Status:** phases 1 to 3 of 12 are done: accounts and roles; the always-live demo match with its ball feed and scorecard; and the WebSocket feed with replay on reconnect. The web app is set up, with a live scoreboard. Deployment comes after phase 7, so there is no live link yet.
+**Status:** phases 1 to 4 of 12 are done: accounts and roles; the always-live demo match with its ball feed and scorecard; the WebSocket feed with replay on reconnect; and the web app's live scoreboard and ball-by-ball feed, which survive drops and airplane mode. Deployment comes after phase 7, so there is no live link yet.
 
 ## Develop
 
