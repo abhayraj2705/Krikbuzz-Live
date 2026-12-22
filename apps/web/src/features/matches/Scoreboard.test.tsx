@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { MatchListItem } from '@krikbuzz/contracts';
+import type { BallMessage, MatchListItem } from '@krikbuzz/contracts';
 import { describe, expect, it, vi } from 'vitest';
+import { makeBall } from '../feed/test-balls.ts';
 import { Scoreboard } from './Scoreboard.tsx';
 
 const demo: MatchListItem = {
@@ -23,14 +24,16 @@ const demo: MatchListItem = {
   result: null,
 };
 
-function renderBoard() {
+function renderBoard(live: { latest?: BallMessage; thisOver?: BallMessage[] } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <Scoreboard matchId="demo" />
+      <Scoreboard matchId="demo" latest={live.latest ?? null} thisOver={live.thisOver ?? []} />
     </QueryClientProvider>,
   );
 }
+
+const liveBall = (facts: Partial<BallMessage>) => makeBall({ loop: 3, innings: 2, seq: 121, ...facts });
 
 const respond = (body: unknown, status = 200) =>
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }));
@@ -73,5 +76,37 @@ describe('Scoreboard', () => {
     respond({ matches: [] });
     renderBoard();
     expect(await screen.findByText(/match hasn't started/i)).toBeInTheDocument();
+  });
+
+  it('shows the score from a newer live ball', async () => {
+    respond({ matches: [demo] });
+    renderBoard({ latest: liveBall({ score: { ...demo.score, runs: 116, legalBalls: 89, overs: '14.5' } }) });
+    expect(await screen.findByText('116/3')).toBeInTheDocument();
+    expect(screen.getByText('14.5 overs')).toBeInTheDocument();
+    expect(screen.getByText('Need 52 from 31 balls')).toBeInTheDocument();
+  });
+
+  it('ignores a live ball the match reply already covers', async () => {
+    respond({ matches: [demo] });
+    renderBoard({ latest: liveBall({ seq: 120, score: { ...demo.score, runs: 1 } }) });
+    expect(await screen.findByText('112/3')).toBeInTheDocument();
+  });
+
+  it('ignores a live ball from another innings until the match reply catches up', async () => {
+    respond({ matches: [demo] });
+    renderBoard({ latest: liveBall({ loop: 4, innings: 1, score: { ...demo.score, runs: 0, wickets: 0 } }) });
+    expect(await screen.findByText('112/3')).toBeInTheDocument();
+  });
+
+  it('lists the balls of the current over', async () => {
+    respond({ matches: [demo] });
+    const over = [
+      liveBall({ seq: 121, batRuns: 4, runs: 4 }),
+      liveBall({ seq: 122, legal: false, extraType: 'wide', extras: 1, runs: 1 }),
+      liveBall({ seq: 123 }),
+    ];
+    renderBoard({ latest: over[2], thisOver: over });
+    const list = await screen.findByRole('list', { name: /this over/i });
+    expect(list).toHaveTextContent('4Wd0');
   });
 });
