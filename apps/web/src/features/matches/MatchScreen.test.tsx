@@ -133,7 +133,7 @@ describe('MatchScreen', () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(fetchesBefore));
   });
 
-  it('shows the feed first on a phone, with Predict and Leaderboard one tab away', async () => {
+  it('shows the feed first on a phone, with Predict, Ask and Leaderboard one tab away', async () => {
     renderScreen();
     expect(screen.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: 'Feed' })).toBeInTheDocument();
@@ -141,6 +141,9 @@ describe('MatchScreen', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Predict' }));
     expect(screen.getByRole('tab', { name: 'Predict' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Ask' }));
+    expect(screen.getByRole('tabpanel', { name: 'Ask' })).toHaveTextContent(/log in/i);
 
     await userEvent.click(screen.getByRole('tab', { name: 'Leaderboard' }));
     expect(await screen.findByText(/predict the next over to get on the board/i)).toBeInTheDocument();

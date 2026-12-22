@@ -6,21 +6,13 @@ import type {
   PredictionReply,
 } from '@krikbuzz/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { ApiError, authHeader, getJson, sendJson } from '../../shared/api/http.ts';
+import { authHeader, getJson, sendJson } from '../../shared/api/http.ts';
 import { useAuth } from '../auth/auth-context.ts';
+import { useSignOutOn401 } from '../auth/useSignOutOn401.ts';
 
 /** Every prediction and leaderboard query starts with one of these, so one over ending can refresh them all. */
 export const PREDICTIONS_KEY = 'predictions';
 export const LEADERBOARD_KEY = 'leaderboard';
-
-/** A token the API no longer accepts means the fan must log in again. */
-function useSignOutOn401(error: unknown) {
-  const { signOut } = useAuth();
-  useEffect(() => {
-    if (error instanceof ApiError && error.status === 401) signOut();
-  }, [error, signOut]);
-}
 
 export function useMyPredictions(matchId: string) {
   const { token, user } = useAuth();

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 import { panelId, TabList, tabId } from '../../shared/ui/Tabs.tsx';
 import { useMediaQuery } from '../../shared/ui/useMediaQuery.ts';
+import { AskPanel } from '../ask/AskPanel.tsx';
 import { useAuth } from '../auth/auth-context.ts';
 import { Announcer } from '../feed/Announcer.tsx';
 import { ConnectionBanner } from '../feed/ConnectionBanner.tsx';
@@ -22,6 +23,7 @@ const REFRESH_AFTER_OVER_MS = 3000;
 const TABS = [
   { id: 'feed', label: 'Feed' },
   { id: 'predict', label: 'Predict' },
+  { id: 'ask', label: 'Ask' },
   { id: 'leaderboard', label: 'Leaderboard' },
 ];
 const PREFIX = 'match';
@@ -58,8 +60,8 @@ function Account() {
 }
 
 /**
- * Scoreboard on top. On a phone, tabs for the feed, predictions and the leaderboard; on a wide screen,
- * the feed with predictions and the leaderboard beside it. Chat and Ask arrive in later phases.
+ * Scoreboard on top. On a phone, tabs for the feed, predictions, Ask and the leaderboard; on a wide screen,
+ * the feed with the others beside it. Chat arrives in a later phase.
  */
 export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }: { matchId: string; refreshDelayMs?: number }) {
   const queryClient = useQueryClient();
@@ -112,6 +114,9 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
         <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:gap-6 lg:overflow-y-auto lg:border-l lg:border-slate-800 lg:p-4">
           <Panel id="predict" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:p-0">
             <PredictPanel matchId={matchId} match={match} latest={latest} />
+          </Panel>
+          <Panel id="ask" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:p-0">
+            <AskPanel matchId={matchId} signInHere={!wide && tab === 'ask'} />
           </Panel>
           <Panel id="leaderboard" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:p-0">
             <Leaderboard matchId={matchId} currentLoop={match?.loop} />
