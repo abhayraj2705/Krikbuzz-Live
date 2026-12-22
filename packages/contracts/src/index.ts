@@ -127,7 +127,19 @@ export type ResetMessage =
   /** The requested seq is ahead of the server: set last seq to head. */
   | { type: 'reset'; reason: 'ahead'; head: number };
 
-export type FeedMessage = BallMessage | ResetMessage;
+/**
+ * A better line for a ball already sent: the live AI line that replaces its bank line. It arrives a second or
+ * two after the ball, or never. Sent only to clients that already have the ball; others get the new text with it.
+ */
+export interface CommentaryMessage {
+  type: 'commentary';
+  matchId: string;
+  ballSeq: number;
+  text: string;
+  source: 'live';
+}
+
+export type FeedMessage = BallMessage | ResetMessage | CommentaryMessage;
 
 export interface BallsReply {
   balls: BallMessage[];
@@ -135,3 +147,4 @@ export interface BallsReply {
   truncated?: true;
 }
 export * from './predictions.ts';
+export * from './ask.ts';
