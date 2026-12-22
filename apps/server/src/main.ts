@@ -1,3 +1,4 @@
+import { createLlmClient } from '@krikbuzz/ai';
 import { createApp } from './app.ts';
 import { loadConfig } from './config/env.ts';
 import { connect } from './db/connect.ts';
@@ -12,7 +13,10 @@ const app = createApp({
   jwtSecret: config.jwtSecret,
   now: Date.now,
   predictionWindow: config.predictionWindow,
+  llm: config.llm && createLlmClient(config.llm),
+  log: (message) => console.warn(message),
 });
+console.log(config.llm ? `Ask reads questions with ${config.llm.provider} (${config.llm.model})` : 'Ask reads questions by keywords only');
 const realtime = createRealtime({ source: mongoBallSource(database.db), now: Date.now });
 const subscription = config.redisUrl ? await subscribeToBalls(config.redisUrl, realtime, console.error) : null;
 if (!subscription) console.warn('REDIS_URL is not set: hubs will find balls by polling MongoDB');

@@ -1,7 +1,10 @@
+import { createAsker, type LlmClient } from '@krikbuzz/ai';
 import express from 'express';
 import type { Db } from 'mongodb';
 import { createAuthGuards } from './middleware/auth.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
+import { askRoutes } from './modules/ask/ask.routes.ts';
+import { createAskService } from './modules/ask/ask.service.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
 import { createAuthService } from './modules/auth/auth.service.ts';
 import { createTokenService } from './modules/auth/token.service.ts';
@@ -20,10 +23,13 @@ export interface AppDeps {
   now: () => number;
   /** Which overs fans may predict. Defaults to any over not yet started. */
   predictionWindow?: PredictionWindow;
+  /** Reads Ask questions. Null or missing: Ask runs on the keyword router alone. */
+  llm?: LlmClient | null;
+  log?: (message: string) => void;
 }
 
 /** Builds the Express app. Everything it depends on is passed in, so tests can supply their own. */
-export function createApp({ db, jwtSecret, now, predictionWindow = 'any' }: AppDeps) {
+export function createApp({ db, jwtSecret, now, predictionWindow = 'any', llm = null, log = () => {} }: AppDeps) {
   const users = createUserRepository(db);
   const tokens = createTokenService({ secret: jwtSecret, now });
   const guards = createAuthGuards({ users, tokens });
@@ -43,6 +49,8 @@ export function createApp({ db, jwtSecret, now, predictionWindow = 'any' }: AppD
       guards,
     ),
   );
+
+  app.use('/api/matches', askRoutes(createAskService(db, createAsker({ llm, log })), guards, now));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

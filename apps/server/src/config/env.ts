@@ -1,3 +1,4 @@
+import { llmConfigFromEnv } from '@krikbuzz/ai';
 import { z } from 'zod';
 
 const Env = z.object({
@@ -22,5 +23,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     jwtSecret: JWT_SECRET,
     redisUrl: REDIS_URL ?? null,
     predictionWindow: PREDICTION_WINDOW,
+    /** Reads Ask questions; null runs Ask on keywords. Throws on a provider with no key. */
+    llm: llmConfigFromEnv(env),
   };
 }
