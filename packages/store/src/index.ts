@@ -1,9 +1,11 @@
 import type { BallFacts, MatchState, Team } from '@krikbuzz/cricket';
-import { type Db, MongoClient } from 'mongodb';
+import type { Bucket, PredictionStatus } from '@krikbuzz/contracts';
+import { type Db, MongoClient, type ObjectId } from 'mongodb';
 
 const DAY_MS = 86_400_000;
 export const BALL_TTL_MS = 14 * DAY_MS;
 export const OVER_TTL_MS = 7 * DAY_MS;
+export const PREDICTION_TTL_MS = 7 * DAY_MS;
 /** Loops kept in the replay window: the current one and the two before it. */
 export const RETAIN_LOOPS = 3;
 
@@ -62,22 +64,43 @@ export interface OverDoc extends OverKey {
   expiresAt: Date;
 }
 
+/** One fan's guess for one over. pending -> accepted -> scored | void. Only accepted rows are ever scored. */
+export interface PredictionDoc extends OverKey {
+  _id: ObjectId;
+  userId: ObjectId;
+  /** The fan's name when they predicted, for the leaderboard. */
+  name: string;
+  bucket: Bucket;
+  status: PredictionStatus;
+  /** Set directly when scored, never incremented, so scoring twice changes nothing. */
+  points: number | null;
+  createdAt: Date;
+  expiresAt: Date;
+}
+
 export const collections = (db: Db) => ({
   matches: db.collection<MatchDoc>('matches'),
   balls: db.collection<BallDoc>('balls'),
   overs: db.collection<OverDoc>('overs'),
+  predictions: db.collection<PredictionDoc>('predictions'),
 });
 
 /** Fields stored for housekeeping that the API never returns. */
 export const BALL_PROJECTION = { _id: 0, expiresAt: 0 } as const;
 
 export async function ensureIndexes(db: Db): Promise<void> {
-  const { balls, overs } = collections(db);
+  const { balls, overs, predictions } = collections(db);
   await Promise.all([
     balls.createIndex({ matchId: 1, seq: 1 }, { unique: true }),
     balls.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     overs.createIndex({ matchId: 1, loop: 1, innings: 1, over: 1 }, { unique: true }),
     overs.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    // The scorer looks for overs to score after every ball.
+    overs.createIndex({ matchId: 1, status: 1, endedAt: 1 }),
+    // One prediction per fan per over: the database decides, so parallel requests cannot make two.
+    predictions.createIndex({ matchId: 1, loop: 1, innings: 1, over: 1, userId: 1 }, { unique: true }),
+    predictions.createIndex({ matchId: 1, loop: 1, userId: 1 }),
+    predictions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }
 

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "@krikbuzz/contracts": "workspace:*",
     "@krikbuzz/cricket": "workspace:*",
     "mongodb": "^7.10.1"
   }

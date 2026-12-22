@@ -41,6 +41,9 @@ importers:
       ioredis:
         specifier: ^6.2.0
         version: 6.2.0
+      mongodb:
+        specifier: ^7.10.1
+        version: 7.10.1
       typescript:
         specifier: ~6.0.0
         version: 6.0.3
@@ -193,6 +196,9 @@ importers:
 
   packages/store:
     dependencies:
+      '@krikbuzz/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@krikbuzz/cricket':
         specifier: workspace:*
         version: link:../cricket
