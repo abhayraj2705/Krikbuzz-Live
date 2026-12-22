@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { bankLine } from '@krikbuzz/ai';
 import {
   applyBall,
   currentInnings,
@@ -9,7 +10,6 @@ import {
   OVERS,
   STATE_VERSION,
   type Team,
-  templateLine,
 } from '@krikbuzz/cricket';
 import {
   type Ball,
@@ -32,6 +32,8 @@ export interface WorkerDeps {
   log: (message: string, error?: unknown) => void;
   /** Announces a stored ball, for example on Redis. Must not throw or block. */
   publish?: (ball: Ball) => void;
+  /** Called after a ball is stored and published, for example to start its live commentary. Must not block. */
+  afterBall?: (ball: Ball, teams: [Team, Team]) => void;
 }
 
 /** Another writer moved the match on. Recover and carry on. */
@@ -118,14 +120,15 @@ export class MatchWorker {
 
       const { state: next, ball: facts } = applyBall(state, this.#deps.simulate(state));
       const createdAt = new Date(this.#deps.now());
+      const seq = this.#lastSeq + 1;
       const ball: Ball = {
         type: 'ball',
         matchId: this.#deps.matchId,
-        seq: this.#lastSeq + 1,
+        seq,
         loop: this.#loop,
         ...facts,
-        commentary: templateLine(facts),
-        commentarySource: 'template',
+        commentary: bankLine(facts, seq),
+        commentarySource: 'bank',
         createdAt,
       };
       await this.#commit(ball, next);
@@ -135,6 +138,11 @@ export class MatchWorker {
         this.#deps.publish?.(ball);
       } catch (error) {
         this.#deps.log('Publish failed', error); // the ball is stored, and hubs will find it
+      }
+      try {
+        this.#deps.afterBall?.(ball, this.#teams);
+      } catch (error) {
+        this.#deps.log('After-ball step failed', error);
       }
       return ball;
     } catch (error) {

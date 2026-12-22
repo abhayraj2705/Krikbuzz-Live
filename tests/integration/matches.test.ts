@@ -86,7 +86,7 @@ describe('GET /api/matches/:id/balls', () => {
     expect(body.oldestSeq).toBe(1);
     expect(body.truncated).toBeUndefined();
     const ball = body.balls[0]!;
-    expect(ball).toMatchObject({ type: 'ball', matchId: 'demo', seq: 16, loop: 1, commentarySource: 'template' });
+    expect(ball).toMatchObject({ type: 'ball', matchId: 'demo', seq: 16, loop: 1, commentarySource: 'bank' });
     expect(ball.createdAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(ball).not.toHaveProperty('_id');
     expect(ball).not.toHaveProperty('expiresAt');

@@ -1,3 +1,4 @@
+import type { CommentaryMessage } from '@krikbuzz/contracts';
 import type { Ball } from '@krikbuzz/store';
 import { Redis } from 'ioredis';
 
@@ -15,6 +16,11 @@ export function createRedisPublisher(url: string, log: (message: string) => void
     publish: (ball: Ball): void => {
       redis.publish(`balls:${ball.matchId}`, JSON.stringify(ball)).catch((error: Error) => {
         log(`Publish of ball ${ball.seq} failed: ${error.message}`);
+      });
+    },
+    publishCommentary: (message: CommentaryMessage): void => {
+      redis.publish(`balls:${message.matchId}`, JSON.stringify(message)).catch((error: Error) => {
+        log(`Publish of the line for ball ${message.ballSeq} failed: ${error.message}`);
       });
     },
     close: () => redis.quit().then(() => undefined, () => redis.disconnect()),

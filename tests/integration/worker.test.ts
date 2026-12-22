@@ -11,8 +11,11 @@ import {
   simulate,
   teamById,
 } from '@krikbuzz/cricket';
-import { collections, connect, type Store } from '@krikbuzz/store';
+import type { Commentator } from '@krikbuzz/ai';
+import type { CommentaryMessage } from '@krikbuzz/contracts';
+import { type Ball, collections, connect, type Store } from '@krikbuzz/store';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createLiveCommentary } from '../../apps/worker/src/commentary/live-commentary.ts';
 import { MatchWorker } from '../../apps/worker/src/match/match-worker.ts';
 
 const MONGO_URL = process.env.TEST_MONGO_URL ?? 'mongodb://127.0.0.1:27018/?directConnection=true';
@@ -202,5 +205,101 @@ describe('failures', () => {
     await collections(store.db).overs.updateOne({ matchId: id, loop: 1, innings: 1, over: 2 }, { $set: { status: 'void' } });
     expect(await worker.tick()).toBeNull();
     expect((await matchDoc(id)).lastSeq).toBe(lastSeq);
+  });
+});
+
+describe('commentary', () => {
+  const ballsOf = (matchId: string) =>
+    collections(store.db).balls.find({ matchId }, { sort: { seq: 1 } }).toArray();
+
+  /** A commentator under the test's control: each call waits until the test answers it. */
+  function heldCommentator() {
+    const calls: { ballSeq: number; answer: (line: string | null) => void }[] = [];
+    const commentator: Commentator = {
+      line: (ball) =>
+        new Promise((resolve) => calls.push({ ballSeq: (ball as Ball).seq, answer: resolve })),
+      stats: () => ({ calls: 0, accepted: 0, rejected: 0, failed: 0, skipped: 0 }),
+    };
+    return { commentator, calls };
+  }
+
+  function liveWorker(matchId: string, commentator: Commentator) {
+    const published: CommentaryMessage[] = [];
+    const pending: Promise<void>[] = [];
+    const live = createLiveCommentary({ db: store.db, commentator, publish: (m) => published.push(m), log: silent });
+    const rng = seededRng(5);
+    const worker = new MatchWorker({
+      client: store.client,
+      db: store.db,
+      matchId,
+      teams: DEMO_TEAMS,
+      simulate: (s) => simulate(s, rng),
+      now: Date.now,
+      log: silent,
+      afterBall: (ball, teams) => void pending.push(live.start(ball, teams)),
+    });
+    return { worker, published, settle: () => Promise.all(pending) };
+  }
+
+  it('stores every ball with a bank line, with no AI at all', async () => {
+    const matchId = newId();
+    const worker = makeWorker(matchId);
+    for (let i = 0; i < 30; i++) await worker.tick();
+    const balls = await ballsOf(matchId);
+    expect(balls).toHaveLength(30);
+    for (const ball of balls) {
+      expect(ball.commentarySource).toBe('bank');
+      expect(ball.commentary).not.toMatch(/[{}\d]/);
+    }
+  });
+
+  it('does not wait for the live line: ticks go on while calls are pending', async () => {
+    const matchId = newId();
+    const { commentator, calls } = heldCommentator();
+    const { worker, settle } = liveWorker(matchId, commentator);
+    for (let i = 0; i < 5; i++) expect(await worker.tick()).not.toBeNull();
+    expect(calls.map((c) => c.ballSeq)).toEqual([1, 2, 3, 4, 5]);
+    for (const call of calls) call.answer(null);
+    await settle();
+  });
+
+  it('swaps in a live line that arrives, and announces it', async () => {
+    const matchId = newId();
+    const { commentator, calls } = heldCommentator();
+    const { worker, published, settle } = liveWorker(matchId, commentator);
+    await worker.tick();
+    await worker.tick();
+    calls[1]!.answer('A lovely line.');
+    calls[0]!.answer(null); // late, failed or rejected: the bank line stays
+    await settle();
+    const [first, second] = await ballsOf(matchId);
+    expect(first).toMatchObject({ commentarySource: 'bank' });
+    expect(second).toMatchObject({ commentary: 'A lovely line.', commentarySource: 'live' });
+    expect(published).toEqual([{ type: 'commentary', matchId, ballSeq: 2, text: 'A lovely line.', source: 'live' }]);
+  });
+
+  it('a line for an older loop never lands on a new ball with the same seq', async () => {
+    const matchId = newId();
+    const { commentator, calls } = heldCommentator();
+    const { worker, published, settle } = liveWorker(matchId, commentator);
+    await worker.tick();
+    // The ball's loop changes under the pending call, as if the match had been reset.
+    await collections(store.db).balls.updateOne({ matchId, seq: 1 }, { $set: { loop: 99 } });
+    calls[0]!.answer('Too late.');
+    await settle();
+    expect((await ballsOf(matchId))[0]).toMatchObject({ commentarySource: 'bank' });
+    expect(published).toEqual([]);
+  });
+
+  it('a commentator that throws does not stop the match', async () => {
+    const matchId = newId();
+    const commentator: Commentator = {
+      line: () => Promise.reject(new Error('boom')),
+      stats: () => ({ calls: 0, accepted: 0, rejected: 0, failed: 0, skipped: 0 }),
+    };
+    const { worker, settle } = liveWorker(matchId, commentator);
+    for (let i = 0; i < 3; i++) expect(await worker.tick()).not.toBeNull();
+    await settle();
+    expect(await ballsOf(matchId)).toHaveLength(3);
   });
 });
