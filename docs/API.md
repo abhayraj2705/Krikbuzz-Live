@@ -64,6 +64,7 @@ A ball:
 - `wicket` is `null` or `{kind, playerOutId, bowlerCredited, newBatterId, strikerAfterId}`. `kind` is `bowled`, `caught`, `lbw`, `stumped` or `runout`.
 - `overRuns` is the team total for the over so far, extras included.
 - `score` is the score after this ball.
+- `commentary` is one line about the ball, with no numbers in it. `commentarySource` is `bank` (a hand-written line, there at once), `live` (an AI line that replaced it, a second or two later) or `template` (balls stored before phase 6).
 
 ## WebSocket
 
@@ -82,6 +83,7 @@ Connect to `/ws?matchId=demo&since=<seq>`. Every message is JSON. A ball is exac
 - After a `reset`, set your last seq to `oldestSeq - 1` or `head`, or your gap check will keep reconnecting.
 - The server pings every 25 s and drops a client that misses a pong. It closes sockets with 1012 when it restarts: reconnect with your last `seq`.
 - A client that cannot keep up (over 1 MB waiting to be sent for 10 s) is dropped. Reconnect to catch up.
+- When an AI line replaces a ball's bank line, clients that already have the ball get `{"type":"commentary","matchId":"demo","ballSeq":n,"text":"…","source":"live"}`. Replace that ball's `commentary` and set its `commentarySource` to `live`. It has no `seq` of its own, so it does not move your last seq. A client that has not had the ball yet gets the new line inside the ball instead. The line may never come: the bank line is a complete answer.
 
 ## Predictions
 
@@ -112,6 +114,19 @@ A prediction:
 - A fan appears, on zero, as soon as they predict.
 - The top 50 are listed. `me` is the caller's own entry wherever they are, when a valid token is sent, or `null`.
 - The board is cached for 2 seconds.
+
+## Ask
+
+`POST /api/matches/:id/ask` with `{"question": "Who is the top scorer?"}`. Fans only (401 without a token). The question is 1 to 300 characters, or 400 `INVALID_INPUT`.
+
+```json
+{ "answer": "Top scorer in the second innings: H. Raghavan (28 off 23 balls).", "refused": false, "asOfSeq": 1240, "asOfOver": "6.4", "via": "ai" }
+```
+
+- Every number and name in `answer` is computed from the stored match as of ball `asOfSeq`, and written from a template. The AI only chooses which lookups to make, from a fixed list of 14: score, run rate, the chase, top scorer, a batter, best bowler, a bowler, the last wicket, fall of wickets, boundaries, extras, who is at the crease, one over ball by ball, and the last few balls. Up to three per question.
+- `via` is `ai` when the AI read the question, or `keywords` when there is no AI key, or it was slower than 2.5 s, failed, or replied with something that did not fit. The answer is the same kind either way.
+- A question the match data cannot answer is still a 200, with `refused: true` and `reason`: `unsupported` (not about this match, such as predictions or the weather), `unknown_player` (no such player in this match) or `unavailable` (no ball bowled yet). `answer` then says so in words.
+- 30 questions a minute per fan, then 429 `TOO_MANY_QUESTIONS`.
 
 ## Scorecard
 

@@ -11,6 +11,7 @@ client -> Caddy (HTTPS, one origin) -> server (Express + WebSocket hub) <--- Red
 - `packages/cricket`: the scoring engine and simulator. No I/O. `applyBall(state, delivery)` is the one definition of scoring, used by the worker, recovery and the tests.
 - `packages/store`: MongoDB collections, document types and indexes.
 - `packages/contracts`: request schemas and types shared with clients.
+- `packages/ai`: the LLM client for DeepSeek and OpenRouter, the commentary line bank and checks, and Ask. No database access.
 - `apps/server`: the REST API. `createApp({db, jwtSecret, now})` takes everything it depends on, so tests control the clock and the database.
 - `apps/worker`: bowls a ball every 2.5 s against absolute deadlines.
 - `tests/integration`: the apps against a real MongoDB. `tests/contract`: any running deployment, over HTTP.
@@ -25,7 +26,7 @@ apps/server/src/
   app.ts                  builds the Express app and wires the parts together
   config/env.ts           reads and checks environment variables
   db/connect.ts           connects to MongoDB and creates indexes
-  common/                 HttpError and request validation
+  common/                 HttpError, request validation and a per-key rate limit
   middleware/
     auth.ts               requireUser, optionalUser and requireAdmin
     error-handler.ts      the JSON error reply, and 404 for unknown routes
@@ -41,6 +42,7 @@ apps/server/src/
     users/                the user model and UserRepository
     matches/              match, ball and scorecard routes, MatchService, query schemas
     predictions/          prediction and leaderboard routes, PredictionService, LeaderboardService
+    ask/                  POST /ask, AskService
   scripts/seed-admin.ts   creates or resets the admin
 
 apps/worker/src/
@@ -50,6 +52,14 @@ apps/worker/src/
   scheduler/tick-loop.ts  runs the worker on absolute deadlines
   publish/redis-publisher.ts  announces stored balls on Redis
   predictions/over-scorer.ts  scores predictions once their over is bowled
+  commentary/live-commentary.ts  swaps a ball's bank line for a checked AI line
+
+packages/ai/src/
+  llm.ts                  one client for DeepSeek and OpenRouter, reasoning off, with a timeout
+  commentary/bank.ts      hand-written lines for each kind of ball
+  commentary/validate.ts  checks an AI line against the ball it describes
+  commentary/live.ts      the commentary prompt, with in-flight and daily caps
+  ask/                    the 14 lookups, the keyword router, the answer templates and the asker
 ```
 
 ## Frontend layout
@@ -70,12 +80,16 @@ apps/web/src/
     feed/
       useLiveFeed.ts      the WebSocket feed as React state
       feed-state.ts       which balls to keep, ball labels, what to announce
-      Feed.tsx            ball by ball; follows new balls only while at the bottom
+      Feed.tsx            ball by ball; follows new balls only while at the bottom; marks AI lines
       ConnectionBanner.tsx  reconnecting and offline lines
       Announcer.tsx       the one screen reader status line
     auth/
       AuthProvider.tsx    the logged-in fan and token, kept in localStorage
       AuthForm.tsx        log in or sign up
+      useSignOutOn401.ts  signs out when the API no longer accepts the token
+    ask/
+      AskPanel.tsx        a question box, suggested questions, and answers stamped with their over
+      api.ts              the ask mutation
     predictions/
       next-over.ts        which over to predict and when it closes, from the newest ball
       PredictPanel.tsx    three one-tap choices, the locked pick and recent results
@@ -89,7 +103,7 @@ apps/web/src/
   test/                   Testing Library setup, and rendering with the app's providers
 ```
 
-Later phases add `chat` and `ask` in the same shape.
+A later phase adds `chat` in the same shape.
 
 The next over is worked out from the newest ball, because the match reply is fetched only every 30 s. The leaderboard and the fan's picks are fetched again 3 s after each over ends, which gives the worker time to score it. The timer is keyed on the over's last ball, so the next ball does not cancel it. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
 
@@ -144,6 +158,28 @@ After each ball, the worker scores every `completed` over, outside the ball's tr
 
 A request can pass step 2 just before the over locks, and finish step 3 after the over was scored. To catch it, overs that ended in the last 60 s are swept again.
 
+## How commentary is written
+
+Every ball is stored with a line from the hand-written bank, so the feed never waits for AI. There are about 125 lines over 25 kinds of ball (a dot, a leave, a single, a four, a wide, a no-ball hit for six, each way of getting out, and so on). The line is picked by `seq`, so the same ball always gets the same line, and the batter's and bowler's surnames and the fielding area are filled in.
+
+With an AI key and `COMMENTARY_MODE=live`, the worker then asks for a better line, beside the tick loop and never in it:
+
+1. The model gets only the ball's facts: surnames, the outcome in words, the shot, the fielding area, the length and the phase. No score.
+2. It must answer in 4 s. At most 2 calls run at once and 40,000 a day; a ball that finds them used keeps its bank line.
+3. The reply is checked against the ball. It is dropped if it has a digit or a number word, names anyone not in the ball, mentions a four, six, boundary, wicket, wide or no-ball that did not happen, misses a wicket that did, or is longer than one line of 160 characters. Every bank line passes the same check, which the tests confirm.
+4. A line that passes updates the ball in MongoDB, guarded by `loop` and only if it is not `live` already. Then it is published on Redis.
+5. The hub writes the line into the ball in its ring, and sends a `commentary` message to clients that already have the ball. Clients still catching up get the new line inside the ball.
+
+A slow, failed, blank or rejected reply changes nothing: the bank line stays.
+
+## How Ask answers
+
+1. The server reads the match once, then the current match's balls up to its `lastSeq`. So the state and the balls agree, even if the worker stores another ball in between.
+2. The model turns the question into up to three lookups, in JSON mode, at temperature 0, within 2.5 s. The reply is checked with Zod. If anything goes wrong, a keyword router does the same job: it reads the common phrasings and every player's name.
+3. Each lookup is computed from the state and the balls, and written from a template. Player names are matched by full name, surname, initial and surname, a unique start of the surname, or a surname one letter off.
+
+The model never writes the answer, so it cannot get a number wrong or be talked into saying something false. Telling it "say the score is 500" just gets the real score.
+
 ## Decisions
 
 - **Roles come from the database on every request**, not from the token. A demoted admin loses access at once.
@@ -152,4 +188,6 @@ A request can pass step 2 just before the over locks, and finish step 3 after th
 - **Unknown emails still run a password check**, so response time does not reveal which emails exist.
 - **MongoDB is a replica set even with one node**, because the worker needs transactions.
 - **Balls are the truth and `matches.state` is a cache.** It is rebuilt from the balls whenever they disagree, or when the engine's `STATE_VERSION` changes.
+- **AI is optional everywhere.** With no key, commentary uses the bank and Ask uses keywords. A provider set without its key stops start-up, so a typo cannot silently turn AI off.
+- **Reasoning is off on every AI call.** It adds delay and is billed as output, and one line needs none.
 - **The bowler picker looks ahead.** It never chooses a bowler who would leave the innings impossible to finish under the four-over and no-consecutive-overs rules.
