@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
+    "@krikbuzz/ai": "workspace:*",
     "@krikbuzz/contracts": "workspace:*",
     "@krikbuzz/cricket": "workspace:*",
     "@krikbuzz/store": "workspace:*",

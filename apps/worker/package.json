@@ -12,6 +12,8 @@
     "mongodb": "^7.10.1"
   },
   "devDependencies": {
+    "@krikbuzz/ai": "workspace:*",
+    "@krikbuzz/contracts": "workspace:*",
     "@krikbuzz/cricket": "workspace:*",
     "@krikbuzz/store": "workspace:*",
     "esbuild": "^0.28.0",

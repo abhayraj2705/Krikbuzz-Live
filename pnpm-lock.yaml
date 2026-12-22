@@ -11,6 +11,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.0
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
+      '@krikbuzz/ai':
+        specifier: workspace:*
+        version: link:packages/ai
       '@krikbuzz/contracts':
         specifier: workspace:*
         version: link:packages/contracts
@@ -81,6 +84,9 @@ importers:
         specifier: ^8.23.4
         version: 8.23.4
     devDependencies:
+      '@krikbuzz/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@krikbuzz/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -170,6 +176,12 @@ importers:
         specifier: ^7.10.1
         version: 7.10.1
     devDependencies:
+      '@krikbuzz/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
+      '@krikbuzz/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@krikbuzz/cricket':
         specifier: workspace:*
         version: link:../../packages/cricket
@@ -182,6 +194,18 @@ importers:
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/ai:
+    dependencies:
+      '@krikbuzz/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@krikbuzz/cricket':
+        specifier: workspace:*
+        version: link:../cricket
       zod:
         specifier: ^4.6.7
         version: 4.6.7

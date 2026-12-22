@@ -16,6 +16,7 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@krikbuzz/ai": "workspace:*",
     "@krikbuzz/contracts": "workspace:*",
     "@krikbuzz/cricket": "workspace:*",
     "@krikbuzz/store": "workspace:*",
