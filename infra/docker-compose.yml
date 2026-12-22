@@ -26,6 +26,7 @@ services:
       MONGO_URL: mongodb://krikbuzz:${MONGO_APP_PASSWORD:?}@mongo:27017/krikbuzz?replicaSet=rs0
       JWT_SECRET: ${JWT_SECRET:?}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      PREDICTION_WINDOW: ${PREDICTION_WINDOW:-any}
     depends_on:
       mongo: { condition: service_healthy }
       redis: { condition: service_healthy }

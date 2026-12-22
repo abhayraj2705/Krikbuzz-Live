@@ -7,11 +7,20 @@ const Env = z.object({
   JWT_SECRET: z.string().min(32),
   /** Optional: without it, hubs find each ball within half a second by polling MongoDB. */
   REDIS_URL: z.string().min(1).optional(),
+  /** any: fans may predict any over not yet started. next: only the next over, the strict reading of the brief. */
+  PREDICTION_WINDOW: z.enum(['any', 'next']).default('any'),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = Env.safeParse(env);
   if (!parsed.success) throw new Error(`Bad environment:\n${z.prettifyError(parsed.error)}`);
-  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL } = parsed.data;
-  return { port: PORT, mongoUrl: MONGO_URL, mongoDb: MONGO_DB, jwtSecret: JWT_SECRET, redisUrl: REDIS_URL ?? null };
+  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW } = parsed.data;
+  return {
+    port: PORT,
+    mongoUrl: MONGO_URL,
+    mongoDb: MONGO_DB,
+    jwtSecret: JWT_SECRET,
+    redisUrl: REDIS_URL ?? null,
+    predictionWindow: PREDICTION_WINDOW,
+  };
 }

@@ -8,7 +8,7 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace -- how Express types res.locals
   namespace Express {
     interface Locals {
-      /** Set by requireUser. */
+      /** Set by requireUser, and by optionalUser when a valid token is sent. */
       user?: User;
     }
   }
@@ -27,6 +27,15 @@ export function createAuthGuards({ users, tokens }: { users: UserRepository; tok
     next();
   };
 
+  /** Sets res.locals.user when a valid token is sent; carries on as a visitor otherwise. */
+  const optionalUser: RequestHandler = async (req, res, next) => {
+    const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
+    const userId = token ? tokens.verify(token) : null;
+    const user = userId ? await users.findById(userId) : null;
+    if (user) res.locals.user = user;
+    next();
+  };
+
   const requireAdmin: RequestHandler[] = [
     requireUser,
     (_req, res, next) => {
@@ -35,5 +44,5 @@ export function createAuthGuards({ users, tokens }: { users: UserRepository; tok
     },
   ];
 
-  return { requireUser, requireAdmin };
+  return { requireUser, optionalUser, requireAdmin };
 }

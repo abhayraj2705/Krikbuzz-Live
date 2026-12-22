@@ -7,6 +7,9 @@ import { createAuthService } from './modules/auth/auth.service.ts';
 import { createTokenService } from './modules/auth/token.service.ts';
 import { healthRoutes } from './modules/health/health.routes.ts';
 import { matchRoutes } from './modules/matches/matches.routes.ts';
+import { createLeaderboardService } from './modules/predictions/leaderboard.service.ts';
+import { predictionRoutes } from './modules/predictions/predictions.routes.ts';
+import { createPredictionService, type PredictionWindow } from './modules/predictions/predictions.service.ts';
 import { createMatchService } from './modules/matches/matches.service.ts';
 import { createUserRepository } from './modules/users/user.repository.ts';
 
@@ -15,10 +18,12 @@ export interface AppDeps {
   jwtSecret: string;
   /** The clock, passed in so tests can move it. */
   now: () => number;
+  /** Which overs fans may predict. Defaults to any over not yet started. */
+  predictionWindow?: PredictionWindow;
 }
 
 /** Builds the Express app. Everything it depends on is passed in, so tests can supply their own. */
-export function createApp({ db, jwtSecret, now }: AppDeps) {
+export function createApp({ db, jwtSecret, now, predictionWindow = 'any' }: AppDeps) {
   const users = createUserRepository(db);
   const tokens = createTokenService({ secret: jwtSecret, now });
   const guards = createAuthGuards({ users, tokens });
@@ -30,6 +35,14 @@ export function createApp({ db, jwtSecret, now }: AppDeps) {
   app.use('/api/health', healthRoutes());
   app.use('/api/auth', authRoutes(createAuthService({ users, tokens, now })));
   app.use('/api/matches', matchRoutes(createMatchService(db), guards));
+  app.use(
+    '/api/matches',
+    predictionRoutes(
+      createPredictionService(db, { now, window: predictionWindow }),
+      createLeaderboardService(db, { now }),
+      guards,
+    ),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

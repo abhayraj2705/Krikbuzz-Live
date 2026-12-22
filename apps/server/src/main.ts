@@ -7,7 +7,12 @@ import { subscribeToBalls } from './realtime/redis-subscriber.ts';
 
 const config = loadConfig(process.env);
 const database = await connect(config.mongoUrl, config.mongoDb);
-const app = createApp({ db: database.db, jwtSecret: config.jwtSecret, now: Date.now });
+const app = createApp({
+  db: database.db,
+  jwtSecret: config.jwtSecret,
+  now: Date.now,
+  predictionWindow: config.predictionWindow,
+});
 const realtime = createRealtime({ source: mongoBallSource(database.db), now: Date.now });
 const subscription = config.redisUrl ? await subscribeToBalls(config.redisUrl, realtime, console.error) : null;
 if (!subscription) console.warn('REDIS_URL is not set: hubs will find balls by polling MongoDB');

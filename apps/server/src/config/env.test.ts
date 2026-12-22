@@ -10,13 +10,19 @@ it('fills in defaults', () => {
     mongoDb: 'krikbuzz',
     jwtSecret: valid.JWT_SECRET,
     redisUrl: null,
+    predictionWindow: 'any',
   });
+});
+
+it('reads the prediction window', () => {
+  expect(loadConfig({ ...valid, PREDICTION_WINDOW: 'next' }).predictionWindow).toBe('next');
 });
 
 it.each([
   ['a missing secret', { MONGO_URL: valid.MONGO_URL }, /JWT_SECRET/],
   ['a short secret', { ...valid, JWT_SECRET: 'short' }, /JWT_SECRET/],
   ['a missing database', { JWT_SECRET: valid.JWT_SECRET }, /MONGO_URL/],
+  ['an unknown prediction window', { ...valid, PREDICTION_WINDOW: 'later' }, /PREDICTION_WINDOW/],
 ])('refuses to start with %s', (_label, env, message) => {
   expect(() => loadConfig(env)).toThrow(message);
 });
