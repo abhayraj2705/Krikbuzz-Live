@@ -1,7 +1,8 @@
 import type { BallMessage, MatchListItem } from '@krikbuzz/contracts';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { renderWithProviders, urlOf } from '../../test/render.tsx';
 import { makeBall } from '../feed/test-balls.ts';
 import { MatchScreen, OPENING_BALLS } from './MatchScreen.tsx';
 
@@ -67,23 +68,20 @@ const ball = (seq: number, facts: Partial<BallMessage> = {}) =>
     ...facts,
   });
 
-function renderScreen() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <MatchScreen matchId="demo" />
-    </QueryClientProvider>,
-  );
-}
+const renderScreen = (refreshDelayMs?: number) => renderWithProviders(<MatchScreen matchId="demo" refreshDelayMs={refreshDelayMs} />);
 
-let fetchMock: ReturnType<typeof vi.spyOn>;
+const leaderboardCalls = () => fetchMock.mock.calls.filter(([url]) => urlOf(url).includes('/leaderboard')).length;
+
+let fetchMock: MockInstance<typeof fetch>;
 
 beforeEach(() => {
   FakeWebSocket.all = [];
   vi.stubGlobal('WebSocket', FakeWebSocket);
-  fetchMock = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ matches: [demo] }))));
+  localStorage.clear();
+  fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+    const body = urlOf(url).includes('/leaderboard') ? { loop: 3, leaderboard: [], me: null } : { matches: [demo] };
+    return Promise.resolve(new Response(JSON.stringify(body)));
+  });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -133,5 +131,29 @@ describe('MatchScreen', () => {
     act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'reset', reason: 'ahead', head: 120 }) }));
     server.send(ball(121, { inningsComplete: true, overComplete: true }));
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(fetchesBefore));
+  });
+
+  it('shows the feed first on a phone, with Predict and Leaderboard one tab away', async () => {
+    renderScreen();
+    expect(screen.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Feed' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Predict' }));
+    expect(screen.getByRole('tab', { name: 'Predict' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Leaderboard' }));
+    expect(await screen.findByText(/predict the next over to get on the board/i)).toBeInTheDocument();
+  });
+
+  it('refreshes the leaderboard shortly after an over ends, even as the next ball arrives', async () => {
+    renderScreen(50);
+    await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));
+    await waitFor(() => expect(leaderboardCalls()).toBe(1));
+    server.open();
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'reset', reason: 'ahead', head: 120 }) }));
+    server.send(ball(121, { overComplete: true }));
+    server.send(ball(122)); // must not cancel the refresh
+    await waitFor(() => expect(leaderboardCalls()).toBe(2));
   });
 });

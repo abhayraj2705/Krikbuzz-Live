@@ -1,0 +1,73 @@
+import type { LeaderboardEntry } from '@krikbuzz/contracts';
+import { ErrorState } from '../../shared/ui/ErrorState.tsx';
+import { Skeleton } from '../../shared/ui/Skeleton.tsx';
+import { useLeaderboard } from './api.ts';
+
+function Row({ entry, isMe }: { entry: LeaderboardEntry; isMe: boolean }) {
+  return (
+    <tr aria-current={isMe ? 'true' : undefined} className={isMe ? 'bg-sky-950 text-sky-100' : 'border-t border-slate-800'}>
+      <td className="w-12 py-2 pl-2 text-slate-400 tabular-nums">{entry.rank}</td>
+      <td className="py-2">
+        {entry.name}
+        {isMe && <span className="ml-1 text-sm text-sky-300">(you)</span>}
+      </td>
+      <td className="py-2 pr-2 text-right font-semibold tabular-nums">{entry.points}</td>
+    </tr>
+  );
+}
+
+/** Points for this match's predictions. Refreshed after each over by the match screen. */
+export function Leaderboard({ matchId, currentLoop }: { matchId: string; currentLoop: number | undefined }) {
+  const { data, isPending, isError, refetch } = useLeaderboard(matchId);
+
+  if (isPending) {
+    return (
+      <div role="status" aria-label="Loading the leaderboard" className="flex flex-col gap-2">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-8 w-full" />
+        ))}
+      </div>
+    );
+  }
+  if (isError) return <ErrorState message="We couldn't load the leaderboard." onRetry={() => void refetch()} />;
+
+  const { leaderboard, me } = data;
+  const lastMatch = currentLoop !== undefined && data.loop < currentLoop;
+  const meBelow = me && !leaderboard.some((e) => e.userId === me.userId);
+
+  return (
+    <section aria-labelledby="leaderboard-title" className="flex flex-col gap-2">
+      <h2 id="leaderboard-title" className="text-lg font-semibold">
+        Leaderboard
+      </h2>
+      {lastMatch && (
+        <p className="text-sm text-slate-300">From the last match, until this one's first over is scored.</p>
+      )}
+      {leaderboard.length === 0 ? (
+        <p className="text-slate-300">No one is on the board yet. Predict the next over to get on the board.</p>
+      ) : (
+        <table className="w-full text-left">
+          <thead className="text-xs text-slate-400">
+            <tr>
+              <th scope="col" className="py-1 pl-2 font-medium">
+                Rank
+              </th>
+              <th scope="col" className="py-1 font-medium">
+                Fan
+              </th>
+              <th scope="col" className="py-1 pr-2 text-right font-medium">
+                Points
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {leaderboard.map((entry) => (
+              <Row key={entry.userId} entry={entry} isMe={entry.userId === me?.userId} />
+            ))}
+            {meBelow && <Row entry={me} isMe />}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
