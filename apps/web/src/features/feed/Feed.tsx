@@ -13,7 +13,15 @@ function BallRow({ ball }: { ball: BallMessage }) {
       <div className="flex items-start gap-3">
         <span className="w-10 shrink-0 pt-0.5 text-sm text-slate-400 tabular-nums">{ball.overText}</span>
         <BallBadge ball={ball} />
-        <p className="text-slate-100">{ball.commentary}</p>
+        <p className="text-slate-100">
+          {ball.commentary}
+          {ball.commentarySource === 'live' && (
+            <span className="ml-2 rounded bg-slate-800 px-1.5 py-0.5 align-middle text-xs text-slate-300" title="Written live by AI">
+              <span aria-hidden="true">AI</span>
+              <span className="sr-only">(AI commentary)</span>
+            </span>
+          )}
+        </p>
       </div>
       {ball.overComplete && (
         <p className="rounded bg-slate-800 px-3 py-1.5 text-sm text-slate-300 tabular-nums">

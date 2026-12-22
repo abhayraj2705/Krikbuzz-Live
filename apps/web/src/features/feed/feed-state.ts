@@ -15,7 +15,8 @@ export interface FeedState {
 export type FeedAction =
   | { type: 'ball'; ball: BallMessage; at: number }
   | { type: 'reset'; reset: ResetMessage }
-  | { type: 'status'; status: FeedStatus };
+  | { type: 'status'; status: FeedStatus }
+  | { type: 'commentary'; ballSeq: number; text: string };
 
 export const emptyFeed: FeedState = { balls: [], status: 'connecting', lastBallAt: null };
 
@@ -33,6 +34,12 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
       return action.reset.reason === 'ahead' ? { ...state, balls: [] } : state;
     case 'status':
       return { ...state, status: action.status };
+    case 'commentary': {
+      const { ballSeq, text } = action;
+      if (!state.balls.some((b) => b.seq === ballSeq)) return state;
+      const balls = state.balls.map((b) => (b.seq === ballSeq ? { ...b, commentary: text, commentarySource: 'live' as const } : b));
+      return { ...state, balls };
+    }
   }
 }
 

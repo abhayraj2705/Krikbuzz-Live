@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Feed } from './Feed.tsx';
@@ -35,6 +35,15 @@ describe('Feed', () => {
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent('0.1');
     expect(items[2]).toHaveTextContent('Ball 3');
+  });
+
+  it('marks a live AI line, and only that', () => {
+    const live = makeBall({ seq: 2, commentary: 'Menon drives.', commentarySource: 'live' });
+    render(<Feed balls={[makeBall({ seq: 1, commentary: 'Bank.' }), live]} status="live" />);
+    const items = screen.getAllByRole('listitem');
+    expect(items[1]).toHaveTextContent('Menon drives.');
+    expect(within(items[1]!).getByTitle('Written live by AI')).toHaveTextContent('(AI commentary)');
+    expect(within(items[0]!).queryByTitle('Written live by AI')).toBeNull();
   });
 
   it('marks the end of an over with its runs and the score', () => {

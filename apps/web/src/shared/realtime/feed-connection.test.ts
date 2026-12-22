@@ -40,9 +40,11 @@ function setup({ online = true, random = 0.5 } = {}) {
   const seen: number[] = [];
   const statuses: string[] = [];
   const resets: string[] = [];
+  const lines: string[] = [];
   const listener: FeedListener = {
     onBall: (b) => seen.push(b.seq),
     onReset: (r) => resets.push(r.reason),
+    onCommentary: (c) => lines.push(`${c.ballSeq}:${c.text}`),
     onStatus: (s) => statuses.push(s),
   };
   const feed = new FeedConnection({
@@ -59,7 +61,7 @@ function setup({ online = true, random = 0.5 } = {}) {
     listener,
   });
   const last = () => sockets.at(-1)!;
-  return { feed, sockets, last, win, doc, state, seen, statuses, resets };
+  return { feed, sockets, last, win, doc, state, seen, statuses, resets, lines };
 }
 
 beforeEach(() => {
@@ -70,6 +72,30 @@ afterEach(() => {
 });
 
 describe('FeedConnection', () => {
+  it('passes on live lines for balls it has delivered, and only those', () => {
+    const t = setup();
+    t.feed.start(10);
+    t.last().open();
+    t.last().send(ball(11));
+    const line = (ballSeq: unknown, text: unknown) => ({ type: 'commentary', matchId: 'demo', ballSeq, text, source: 'live' });
+    t.last().send(line(11, 'Menon drives.'));
+    t.last().send(line(10, 'An older ball.'));
+    t.last().send(line(12, 'Not here yet.'));
+    t.last().send(line('11', 'Bad seq.'));
+    t.last().send(line(11, null));
+    expect(t.lines).toEqual(['11:Menon drives.', '10:An older ball.']);
+    expect(t.seen).toEqual([11]);
+    expect(t.feed.lastSeq).toBe(11);
+  });
+
+  it('ignores live lines before any ball when starting live only', () => {
+    const t = setup();
+    t.feed.start(null);
+    t.last().open();
+    t.last().send({ type: 'commentary', matchId: 'demo', ballSeq: 5, text: 'x', source: 'live' });
+    expect(t.lines).toEqual([]);
+  });
+
   it('asks for the balls after the given seq and delivers them in order', () => {
     const t = setup();
     t.feed.start(10);

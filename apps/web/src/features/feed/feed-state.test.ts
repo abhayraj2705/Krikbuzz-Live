@@ -40,6 +40,17 @@ describe('feedReducer', () => {
     expect(state.balls).toHaveLength(1);
   });
 
+  it('swaps in a live line for a held ball, and ignores one for a ball it does not hold', () => {
+    const before = play([makeBall({ seq: 1, commentary: 'Bank.' }), makeBall({ seq: 2, commentary: 'Bank too.' })]);
+    const after = feedReducer(before, { type: 'commentary', ballSeq: 2, text: 'Live!' });
+    expect(after.balls.map((b) => [b.commentary, b.commentarySource])).toEqual([
+      ['Bank.', 'template'],
+      ['Live!', 'live'],
+    ]);
+    expect(after.balls[0]).toBe(before.balls[0]);
+    expect(feedReducer(before, { type: 'commentary', ballSeq: 7, text: 'x' })).toBe(before);
+  });
+
   it('records the connection status', () => {
     expect(feedReducer(emptyFeed, { type: 'status', status: 'offline' }).status).toBe('offline');
   });

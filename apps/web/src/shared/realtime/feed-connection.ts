@@ -1,4 +1,4 @@
-import type { BallMessage, ResetMessage } from '@krikbuzz/contracts';
+import type { BallMessage, CommentaryMessage, ResetMessage } from '@krikbuzz/contracts';
 
 /** connecting: the first attempt. live: open. reconnecting: trying again. offline: the browser has no network. */
 export type FeedStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
@@ -14,6 +14,8 @@ export interface SocketLike {
 export interface FeedListener {
   onBall(ball: BallMessage): void;
   onReset(reset: ResetMessage): void;
+  /** A live line replacing the commentary of a ball already delivered. */
+  onCommentary?(commentary: CommentaryMessage): void;
   onStatus(status: FeedStatus): void;
 }
 
@@ -145,6 +147,14 @@ export class FeedConnection {
     const { type } = message as { type?: unknown };
     if (type === 'ball') this.#onBall(message as BallMessage);
     else if (type === 'reset') this.#onReset(message as ResetMessage);
+    else if (type === 'commentary') this.#onCommentary(message as CommentaryMessage);
+  }
+
+  #onCommentary(commentary: CommentaryMessage) {
+    const { ballSeq, text } = commentary;
+    // Only for a ball already delivered; a ball still to come carries its newest line.
+    if (typeof ballSeq !== 'number' || typeof text !== 'string' || this.#lastSeq === null || ballSeq > this.#lastSeq) return;
+    this.#o.listener.onCommentary?.(commentary);
   }
 
   #onBall(ball: BallMessage) {

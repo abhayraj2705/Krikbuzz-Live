@@ -31,6 +31,7 @@ export function useLiveFeed(matchId: string, since: number | null | undefined) {
       listener: {
         onBall: (ball) => dispatch({ type: 'ball', ball, at: Date.now() }),
         onReset: (reset) => dispatch({ type: 'reset', reset }),
+        onCommentary: ({ ballSeq, text }) => dispatch({ type: 'commentary', ballSeq, text }),
         onStatus: (status) => dispatch({ type: 'status', status }),
       },
     });
