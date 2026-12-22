@@ -108,20 +108,47 @@ export class MatchHub {
     return client;
   }
 
-  /** A ball announced on Redis. Only a hint: anything but the next seq sends the hub to MongoDB. */
+  /**
+   * A message published on Redis. A ball is only a hint: anything but the next seq sends the hub to MongoDB.
+   * A commentary message carries a live line for a ball the worker has already updated in MongoDB.
+   */
   onPublished(json: string): void {
-    let seq: unknown;
+    let message: { type?: unknown; seq?: unknown; ballSeq?: unknown; text?: unknown };
     try {
-      seq = (JSON.parse(json) as { seq?: unknown }).seq;
+      message = JSON.parse(json) as typeof message;
     } catch {
       return;
     }
+    if (message?.type === 'commentary') {
+      this.#onCommentary(message.ballSeq, message.text);
+      return;
+    }
+    const seq = message?.seq;
     if (typeof seq !== 'number' || seq <= this.head) return;
     if (seq === this.head + 1 && this.#ring.append({ seq, json })) {
       this.#pumpAll();
       return;
     }
     void this.sync().catch(() => {});
+  }
+
+  /**
+   * Puts the live line into the held ball, so clients that have not had it yet get the new text with it,
+   * and tells the clients that already have it. A ball not held yet will come from MongoDB, line included.
+   */
+  #onCommentary(ballSeq: unknown, text: unknown): void {
+    if (typeof ballSeq !== 'number' || typeof text !== 'string' || !text || text.length > 500) return;
+    const updated = this.#ring.update(ballSeq, (json) =>
+      JSON.stringify({ ...(JSON.parse(json) as object), commentary: text, commentarySource: 'live' }),
+    );
+    if (!updated) return;
+    const out = JSON.stringify({ type: 'commentary', matchId: this.matchId, ballSeq, text, source: 'live' });
+    for (const client of this.#clients) {
+      const { socket } = client;
+      // A stalled client just misses the better line; it already has the bank line.
+      if (client.closed || !socket.open || client.cursor < ballSeq || socket.bufferedAmount > MAX_BUFFERED_BYTES) continue;
+      socket.send(out);
+    }
   }
 
   /** Catches up from MongoDB. One at a time; a call made while one runs makes it run once more. */

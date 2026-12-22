@@ -203,3 +203,52 @@ describe('one cursor per connection', () => {
     expect(hub.clientCount).toBe(0);
   });
 });
+
+describe('live commentary', () => {
+  const commentary = (ballSeq: number, text = 'Menon drives.') =>
+    JSON.stringify({ type: 'commentary', matchId: 'demo', ballSeq, text, source: 'live' });
+
+  it('tells clients that have the ball, and puts the line into the ball for those that do not', async () => {
+    const caughtUp = new FakeSocket();
+    await hub.connect(caughtUp, { kind: 'from', seq: 10 });
+    const behind = new FakeSocket();
+    behind.bufferedAmount = 2_000_000; // stalled at seq 0, so ball 10 is still to come
+    await hub.connect(behind, { kind: 'from', seq: 0 });
+    expect(behind.sent).toEqual([]);
+
+    hub.onPublished(commentary(10));
+    expect(caughtUp.messages).toEqual([{ type: 'commentary', matchId: 'demo', ballSeq: 10, text: 'Menon drives.', source: 'live' }]);
+    expect(behind.sent).toEqual([]);
+
+    behind.bufferedAmount = 0;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(behind.seqs).toEqual(range(1, 10));
+    expect(behind.messages.at(-1)).toEqual({ type: 'ball', seq: 10, commentary: 'Menon drives.', commentarySource: 'live' });
+    expect(behind.messages.filter((m) => m.type === 'commentary')).toEqual([]);
+  });
+
+  it('a later joiner replays the ball with the live line', async () => {
+    hub.onPublished(commentary(9, 'Narayan beats the edge.'));
+    const socket = new FakeSocket();
+    await hub.connect(socket, { kind: 'from', seq: 8 });
+    expect(socket.messages[0]).toMatchObject({ seq: 9, commentary: 'Narayan beats the edge.', commentarySource: 'live' });
+  });
+
+  it('ignores lines for balls it does not hold, and malformed ones', async () => {
+    const socket = new FakeSocket();
+    await hub.connect(socket, { kind: 'live' });
+    hub.onPublished(commentary(11));
+    hub.onPublished(commentary(0));
+    hub.onPublished(JSON.stringify({ type: 'commentary', ballSeq: '10', text: 'x' }));
+    hub.onPublished(JSON.stringify({ type: 'commentary', ballSeq: 10, text: '' }));
+    hub.onPublished(JSON.stringify({ type: 'commentary', ballSeq: 10, text: 'x'.repeat(501) }));
+    expect(socket.sent).toEqual([]);
+    expect(hub.head).toBe(10);
+  });
+
+  it('a commentary message is never taken for a ball', () => {
+    hub.onPublished(commentary(11));
+    expect(hub.head).toBe(10);
+    expect(source.reads).toBe(1);
+  });
+});

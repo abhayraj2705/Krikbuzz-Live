@@ -38,6 +38,14 @@ export class BallRing {
     return this.#entries.slice(start, start + limit);
   }
 
+  /** Replaces a held ball's JSON. False if the seq is not held. */
+  update(seq: number, change: (json: string) => string): boolean {
+    const entry = this.#entries[seq - this.#oldestSeq];
+    if (!entry || entry.seq !== seq) return false;
+    entry.json = change(entry.json);
+    return true;
+  }
+
   /** Moves the window start forward when old loops leave the replay window. Never moves back. */
   trimBefore(oldestSeq: number): void {
     if (oldestSeq <= this.#oldestSeq) return;

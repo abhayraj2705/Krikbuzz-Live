@@ -38,6 +38,18 @@ describe('BallRing', () => {
     expect(ring.oldestSeq).toBe(4);
   });
 
+  it('updates a held ball, and only a held one', () => {
+    const ring = new BallRing(5);
+    for (let seq = 5; seq <= 7; seq++) ring.append(entry(seq));
+    expect(ring.update(6, (json) => json.replace('6', '"six"'))).toBe(true);
+    expect(ring.after(5, 1)[0]!.json).toBe('{"seq":"six"}');
+    expect(ring.update(4, (json) => json)).toBe(false);
+    expect(ring.update(8, (json) => json)).toBe(false);
+    ring.trimBefore(7);
+    expect(ring.update(6, (json) => json)).toBe(false);
+    expect(ring.update(7, () => '{}')).toBe(true);
+  });
+
   it('keeps head when trimmed past it', () => {
     const ring = new BallRing(1);
     ring.append(entry(1));
