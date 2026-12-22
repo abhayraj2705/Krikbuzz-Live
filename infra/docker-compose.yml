@@ -27,6 +27,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
       PREDICTION_WINDOW: ${PREDICTION_WINDOW:-any}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
     depends_on:
       mongo: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -47,6 +52,13 @@ services:
       MONGO_URL: mongodb://krikbuzz:${MONGO_APP_PASSWORD:?}@mongo:27017/krikbuzz?replicaSet=rs0
       TICK_MS: ${TICK_MS:-2500}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      COMMENTARY_MODE: ${COMMENTARY_MODE:-live}
+      LIVE_DAILY_CAP: ${LIVE_DAILY_CAP:-40000}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
     depends_on:
       mongo: { condition: service_healthy }
       redis: { condition: service_healthy }
