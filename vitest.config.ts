@@ -9,7 +9,8 @@ export default defineConfig({
       thresholds: { branches: 95 },
     },
     projects: [
-      { test: { name: 'unit', include: ['{apps,packages}/*/src/**/*.test.ts'] } },
+      // The web app's tests run in its own project, with jsdom.
+      { test: { name: 'unit', include: ['{apps,packages}/*/src/**/*.test.ts'], exclude: ['apps/web/**'] } },
       { test: { name: 'integration', include: ['tests/integration/**/*.test.ts'] } },
       './apps/web',
       { test: { name: 'contract', include: ['tests/contract/**/*.test.ts'], testTimeout: 15_000 } },

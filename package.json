@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web",
     "lint": "eslint .",
-    "test": "vitest run --project unit --project integration --project web",
+    "test": "vitest run --project unit --project integration --project web --maxWorkers=50%",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:contract": "vitest run --project contract",
