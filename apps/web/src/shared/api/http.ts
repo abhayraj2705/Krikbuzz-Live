@@ -33,3 +33,15 @@ export async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) throw await readError(res);
   return (await res.json()) as T;
 }
+
+export const authHeader = (token?: string | null): Record<string, string> =>
+  token ? { authorization: `Bearer ${token}` } : {};
+
+/** Sends a JSON body, with the token when there is one. */
+export function sendJson<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown, token?: string | null): Promise<T> {
+  return getJson<T>(path, {
+    method,
+    body: JSON.stringify(body),
+    headers: { 'content-type': 'application/json', ...authHeader(token) },
+  });
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, getJson } from './http.ts';
+import { ApiError, getJson, sendJson } from './http.ts';
 
 const reply = (status: number, body: unknown) =>
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }));
@@ -25,5 +25,23 @@ describe('getJson', () => {
   it('reports a network failure as status 0', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(getJson('/api/matches')).rejects.toMatchObject({ status: 0, code: 'NETWORK' });
+  });
+});
+
+describe('sendJson', () => {
+  it('sends the body as JSON with the token, and returns the reply', async () => {
+    const fetch = reply(201, { ok: true });
+    await expect(sendJson('POST', '/api/x', { a: 1 }, 'tok')).resolves.toEqual({ ok: true });
+    const [path, init] = fetch.mock.calls[0]!;
+    expect(path).toBe('/api/x');
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe('{"a":1}');
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer tok');
+    expect(new Headers(init?.headers).get('content-type')).toBe('application/json');
+  });
+
+  it('turns an error reply into an ApiError', async () => {
+    reply(409, { error: { code: 'OVER_LOCKED', message: 'Predictions for this over are closed.' } });
+    await expect(sendJson('POST', '/api/x', {})).rejects.toMatchObject({ status: 409, code: 'OVER_LOCKED' });
   });
 });
