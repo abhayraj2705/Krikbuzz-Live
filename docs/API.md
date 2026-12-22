@@ -16,6 +16,9 @@ Every error looks like this:
 | `GET /api/matches` | none | 200 `{matches}` | |
 | `GET /api/matches/:id/balls?since=` | none | 200 `{balls, oldestSeq, truncated?}` | 400, 404 `MATCH_NOT_FOUND` |
 | `GET /api/matches/:id/scorecard` | none | 200, see below | 404 |
+| `POST /api/matches/:id/predictions` `{innings, over, bucket, loop?}` | fan | 201 `{prediction}` | 400, 401, 404, 409 `ALREADY_PREDICTED` or `OVER_LOCKED`, 503 `TRY_AGAIN` |
+| `GET /api/matches/:id/predictions/me` | fan | 200 `{predictions}` | 401, 404 |
+| `GET /api/matches/:id/leaderboard?loop=` | optional | 200 `{loop, leaderboard, me}` | 400, 404 |
 | `POST /api/matches/demo/simulate` | admin | 200 `{matchId, status}` | 401 `UNAUTHENTICATED`, 403 `ADMIN_ONLY`, 404 |
 
 `user` is `{id, email, name, role}`, where `role` is `fan` or `admin`. Signup always creates a fan.
@@ -79,6 +82,36 @@ Connect to `/ws?matchId=demo&since=<seq>`. Every message is JSON. A ball is exac
 - After a `reset`, set your last seq to `oldestSeq - 1` or `head`, or your gap check will keep reconnecting.
 - The server pings every 25 s and drops a client that misses a pong. It closes sockets with 1012 when it restarts: reconnect with your last `seq`.
 - A client that cannot keep up (over 1 MB waiting to be sent for 10 s) is dropped. Reconnect to catch up.
+
+## Predictions
+
+Fans predict the runs in an over, extras included: `bucket` is `0-5`, `6-10` or `11+`. `over` counts from 1, so over 8 is balls `7.1` to `7.6`.
+
+- **Which overs:** any over not yet started in the current match. The app offers `nextOver` from `GET /api/matches`. Set `PREDICTION_WINDOW=next` on the server to accept only that one.
+- **The next match:** during the last over, over 1 of the next match opens. Send its `loop` explicitly. Without `loop`, the current match is meant, and an over that has started gets 409. It is never moved to the next match.
+- **Locking:** an over locks just before its first ball. A prediction for it then gets 409 `OVER_LOCKED`, and so does every retry. One prediction per fan per over: a second gets 409 `ALREADY_PREDICTED`, even when 20 identical requests arrive at once.
+- **503 `TRY_AGAIN`** is rare, and safe to retry.
+- **Scoring:** after the over, 10 points for the right bucket and 3 for a neighbouring one, on either side. So `6-10` neighbours both others, and `0-5` and `11+` are two apart. An over cut short by the end of an innings is scored on its actual runs. An over never bowled is `void`, and its predictions score nothing.
+
+A prediction:
+
+```json
+{ "matchId": "demo", "loop": 21, "innings": 1, "over": 8, "bucket": "6-10", "status": "scored", "points": 10 }
+```
+
+`status` is `accepted` until the over is scored, then `scored` or `void`. `points` is `null` until scored. `GET /predictions/me` lists the caller's predictions for this match and the one before, newest first.
+
+## Leaderboard
+
+```json
+{ "loop": 21, "leaderboard": [{ "rank": 1, "userId": "…", "name": "Asha", "points": 23, "exact": 2 }], "me": null }
+```
+
+- Points for one match. Without `?loop=`, the board shows the match that just finished until the new one scores its first over, so the final over's points don't vanish. `loop` says which match it is.
+- Sorted by points, then exact hits, then user id. Equal points and exact hits share a rank: 1, 1, 3.
+- A fan appears, on zero, as soon as they predict.
+- The top 50 are listed. `me` is the caller's own entry wherever they are, when a valid token is sent, or `null`.
+- The board is cached for 2 seconds.
 
 ## Scorecard
 

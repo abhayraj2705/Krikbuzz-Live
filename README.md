@@ -2,7 +2,7 @@
 
 A real-time cricket match centre with AI. The brief is in [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) and the design is in [Krikbuzz_Live_Implementation_Plan.md](Krikbuzz_Live_Implementation_Plan.md).
 
-**Status:** phases 1 to 4 of 12 are done: accounts and roles; the always-live demo match with its ball feed and scorecard; the WebSocket feed with replay on reconnect; and the web app's live scoreboard and ball-by-ball feed, which survive drops and airplane mode. Deployment comes after phase 7, so there is no live link yet.
+**Status:** phases 1 to 5 of 12 are done: accounts and roles; the always-live demo match with its ball feed and scorecard; the WebSocket feed with replay on reconnect; the web app's live scoreboard and ball-by-ball feed, which survive drops and airplane mode; and predictions with a live leaderboard. Deployment comes after phase 7, so there is no live link yet.
 
 ## Develop
 
@@ -55,6 +55,9 @@ MongoDB has no public port.
 - The demo match loops forever: 20 overs a side, a ball every 2.5 s (`TICK_MS`), about 10 minutes a match.
 - `GET /balls` and replay keep only the last three matches (about 30 minutes). See [docs/API.md](docs/API.md).
 - Commentary is a plain template line until the AI work in phase 6.
+- Fans predict the runs in an over, not the next ball, because the brief's buckets are runs per over. The API accepts any over not yet started (`PREDICTION_WINDOW=any`); the app offers only the next one. `next` is the strict reading.
+- "3 for the next one" means a neighbouring bucket on either side, so `6-10` neighbours both others.
+- The leaderboard is per match, and shows the finished match until the next one scores its first over.
 - v1 does not simulate free hits, or byes and leg byes off a no-ball.
 
 - Passwords need at least 6 characters.

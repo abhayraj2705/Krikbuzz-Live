@@ -27,7 +27,7 @@ apps/server/src/
   db/connect.ts           connects to MongoDB and creates indexes
   common/                 HttpError and request validation
   middleware/
-    auth.ts               requireUser and requireAdmin
+    auth.ts               requireUser, optionalUser and requireAdmin
     error-handler.ts      the JSON error reply, and 404 for unknown routes
   realtime/
     gateway.ts            WebSocket upgrades on /ws, ping and shutdown
@@ -40,6 +40,7 @@ apps/server/src/
     auth/                 signup and login routes, AuthService, TokenService, LoginThrottle
     users/                the user model and UserRepository
     matches/              match, ball and scorecard routes, MatchService, query schemas
+    predictions/          prediction and leaderboard routes, PredictionService, LeaderboardService
   scripts/seed-admin.ts   creates or resets the admin
 
 apps/worker/src/
@@ -48,6 +49,7 @@ apps/worker/src/
   match/match-worker.ts   bowls, rolls over and recovers the match
   scheduler/tick-loop.ts  runs the worker on absolute deadlines
   publish/redis-publisher.ts  announces stored balls on Redis
+  predictions/over-scorer.ts  scores predictions once their over is bowled
 ```
 
 ## Frontend layout
@@ -59,11 +61,11 @@ apps/web/src/
   main.tsx                entry point
   app/
     App.tsx               the app: providers and the match screen
-    providers.tsx         the query client and other app-wide providers
+    providers.tsx         the query client and auth
   features/
     matches/
       api.ts              fetchMatches and the useMatch hook
-      MatchScreen.tsx     scoreboard on top, feed below; opens the feed 24 balls back
+      MatchScreen.tsx     scoreboard on top; tabs on a phone, side panel when wide; refreshes picks after each over
       Scoreboard.tsx      the score, kept current by live balls, and this over
     feed/
       useLiveFeed.ts      the WebSocket feed as React state
@@ -71,15 +73,25 @@ apps/web/src/
       Feed.tsx            ball by ball; follows new balls only while at the bottom
       ConnectionBanner.tsx  reconnecting and offline lines
       Announcer.tsx       the one screen reader status line
+    auth/
+      AuthProvider.tsx    the logged-in fan and token, kept in localStorage
+      AuthForm.tsx        log in or sign up
+    predictions/
+      next-over.ts        which over to predict and when it closes, from the newest ball
+      PredictPanel.tsx    three one-tap choices, the locked pick and recent results
+      Leaderboard.tsx     ranks, with the fan's own row marked
+      api.ts              queries and the predict mutation; a 401 signs out
   shared/
-    api/http.ts           getJson and ApiError: one way to call the API
+    api/http.ts           getJson, sendJson and ApiError: one way to call the API
     realtime/feed-connection.ts  the socket: order, gaps, resets, reconnects
-    ui/                   Skeleton and ErrorState
+    ui/                   Skeleton, ErrorState, accessible tabs and useMediaQuery
   styles/index.css        Tailwind
-  test/setup.ts           Testing Library setup
+  test/                   Testing Library setup, and rendering with the app's providers
 ```
 
-Later phases add `predictions`, `leaderboard`, `chat`, `ask` and `auth` in the same shape. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
+Later phases add `chat` and `ask` in the same shape.
+
+The next over is worked out from the newest ball, because the match reply is fetched only every 30 s. The leaderboard and the fan's picks are fetched again 3 s after each over ends, which gives the worker time to score it. The timer is keyed on the over's last ball, so the next ball does not cancel it. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
 
 Unit tests sit next to the file they test, as `*.test.ts` or `*.test.tsx`.
 
@@ -115,6 +127,22 @@ The feed is not a live region: a ball every 2.5 s would drown a screen reader. O
 4. In one transaction: insert the ball, and move the match on only if its `loop` and `lastSeq` are still what this worker expects. Mark a finished over `completed` with its runs, and void the overs an early finish left unbowled.
 
 If anything fails, the worker runs `recover()`. That reloads the match, replays the current loop's balls through `applyBall`, and repairs the stored state if it disagrees. A second worker by mistake writes nothing: the unique index on `seq` and the guarded update both stop it.
+
+## How a prediction is taken and scored
+
+A prediction is taken in three steps, with no transaction:
+
+1. Insert the row as `pending`. The unique index on over and fan turns a second one into 409.
+2. Read the over again. If it is no longer `open`, delete this row by its own `_id` and answer 409 `OVER_LOCKED`.
+3. Change the row from `pending` to `accepted`.
+
+The worker locks an over before it bowls the over's first ball. So a prediction that passes step 2 was inserted before that ball existed. Fans never contend on one document, and the ball path never waits for them.
+
+A crash between steps 1 and 3 leaves a `pending` row. It is never scored. If the same fan tries again more than 5 s later, it is replaced.
+
+After each ball, the worker scores every `completed` over, outside the ball's transaction. For each bucket, one `updateMany` sets `points` and `status: scored` on the over's `accepted` rows. Then the over is marked `scored`, last, so a crash part-way leaves it to be done again. Points are set, never added, so scoring twice changes nothing.
+
+A request can pass step 2 just before the over locks, and finish step 3 after the over was scored. To catch it, overs that ended in the last 60 s are swept again.
 
 ## Decisions
 
