@@ -134,3 +134,4 @@ export interface BallsReply {
   oldestSeq: number;
   truncated?: true;
 }
+export * from './predictions.ts';
