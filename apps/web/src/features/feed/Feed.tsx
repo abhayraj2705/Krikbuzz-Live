@@ -28,7 +28,14 @@ function BallRow({ ball }: { ball: BallMessage }) {
  * Ball-by-ball commentary, oldest at the top. Follows new balls while the fan is at the bottom; once they
  * scroll up it stays put and offers a button instead. Deliberately not a live region: see Announcer.
  */
-export function Feed({ balls, status }: { balls: BallMessage[]; status: FeedStatus }) {
+interface FeedProps {
+  balls: BallMessage[];
+  status: FeedStatus;
+  /** False while its tab is hidden. A hidden box cannot scroll, so it catches up when shown again. */
+  active?: boolean;
+}
+
+export function Feed({ balls, status, active = true }: FeedProps) {
   const boxRef = useRef<HTMLElement>(null);
   const [pinned, setPinned] = useState(true);
   const [seenSeq, setSeenSeq] = useState(0);
@@ -36,8 +43,8 @@ export function Feed({ balls, status }: { balls: BallMessage[]; status: FeedStat
 
   useLayoutEffect(() => {
     const box = boxRef.current;
-    if (box && pinned) box.scrollTop = box.scrollHeight;
-  }, [lastSeq, pinned]);
+    if (box && pinned && active) box.scrollTop = box.scrollHeight;
+  }, [lastSeq, pinned, active]);
 
   const onScroll = () => {
     const box = boxRef.current;

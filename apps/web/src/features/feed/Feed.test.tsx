@@ -93,6 +93,15 @@ describe('Feed', () => {
     expect(screen.queryByRole('button', { name: /new ball/i })).not.toBeInTheDocument();
   });
 
+  it('jumps to the newest ball when its tab is shown again, as a hidden box cannot scroll', () => {
+    const { rerender } = render(<Feed balls={balls(1, 10)} status="live" active={false} />);
+    const box = screen.getByRole('region', { name: /ball by ball/i });
+    fakeLayout(box, { content: 1000, height: 300 });
+    box.scrollTop = 0; // where a box shown again starts
+    rerender(<Feed balls={balls(1, 10)} status="live" active />);
+    expect(box.scrollTop).toBe(1000);
+  });
+
   it('counts one new ball in the singular', () => {
     const { rerender } = render(<Feed balls={balls(1, 10)} status="live" />);
     const box = screen.getByRole('region', { name: /ball by ball/i });
