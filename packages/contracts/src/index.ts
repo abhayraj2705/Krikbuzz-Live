@@ -69,3 +69,68 @@ export interface MatchListItem {
 export interface MatchesReply {
   matches: MatchListItem[];
 }
+
+// ---- The ball feed. One ball is the same object in GET /balls and on the WebSocket.
+
+export type ExtraType = 'wide' | 'noball' | 'bye' | 'legbye';
+export type WicketKind = 'bowled' | 'caught' | 'lbw' | 'stumped' | 'runout';
+
+export interface BallWicketInfo {
+  kind: WicketKind;
+  playerOutId: string;
+  bowlerCredited: boolean;
+  /** Null when the innings ends. */
+  newBatterId: string | null;
+  strikerAfterId: string | null;
+}
+
+export interface BallMessage {
+  type: 'ball';
+  matchId: string;
+  /** Starts at 1 and never resets, even when a new match starts. */
+  seq: number;
+  loop: number;
+  innings: number;
+  over: number;
+  /** The delivery's label, such as "14.4". */
+  overText: string;
+  legal: boolean;
+  strikerId: string;
+  strikerName: string;
+  nonStrikerId: string;
+  bowlerId: string;
+  bowlerName: string;
+  runs: number;
+  batRuns: number;
+  extras: number;
+  extraType: ExtraType | null;
+  shot: string;
+  zone: string;
+  length: string;
+  wicket: BallWicketInfo | null;
+  overRuns: number;
+  overComplete: boolean;
+  inningsComplete: boolean;
+  matchComplete: boolean;
+  /** The score after this ball. */
+  score: Score;
+  commentary: string;
+  commentarySource: 'template' | 'bank' | 'live';
+  /** ISO time. */
+  createdAt: string;
+}
+
+/** Sent instead of a replay the server cannot give. The client must move its last seq as the comment says. */
+export type ResetMessage =
+  /** The requested seq is older than the replay window: set last seq to oldestSeq - 1. */
+  | { type: 'reset'; reason: 'expired'; oldestSeq: number }
+  /** The requested seq is ahead of the server: set last seq to head. */
+  | { type: 'reset'; reason: 'ahead'; head: number };
+
+export type FeedMessage = BallMessage | ResetMessage;
+
+export interface BallsReply {
+  balls: BallMessage[];
+  oldestSeq: number;
+  truncated?: true;
+}

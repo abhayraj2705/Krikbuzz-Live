@@ -1,8 +1,14 @@
-import type { MatchListItem } from '@krikbuzz/contracts';
+import type { BallMessage, MatchListItem } from '@krikbuzz/contracts';
 import { matchSummary, scorecard } from '@krikbuzz/cricket';
-import { BALL_PROJECTION, collections } from '@krikbuzz/store';
+import { BALL_PROJECTION, type Ball, collections } from '@krikbuzz/store';
 import type { Db } from 'mongodb';
 import { notFound } from '../../common/http-error.ts';
+
+/** A stored ball, as JSON, must be exactly what the web app reads. This line fails to compile if they drift apart. */
+type BallJson = Omit<Ball, 'createdAt'> & { createdAt: string };
+export type BallMatchesContract = [BallJson, BallMessage] extends [BallMessage, BallJson] ? true : never;
+const ballMatchesContract: BallMatchesContract = true;
+void ballMatchesContract;
 
 /** The most balls one reply can hold. The replay window is about 750. */
 const MAX_BALLS = 2000;
