@@ -26,7 +26,7 @@ apps/server/src/
   app.ts                  builds the Express app and wires the parts together
   config/env.ts           reads and checks environment variables
   db/connect.ts           connects to MongoDB and creates indexes
-  common/                 HttpError, request validation and a per-key rate limit
+  common/                 HttpError, request validation, and fixed and sliding per-key rate limits
   middleware/
     auth.ts               requireUser, optionalUser and requireAdmin
     error-handler.ts      the JSON error reply, and 404 for unknown routes
@@ -43,6 +43,7 @@ apps/server/src/
     matches/              match, ball and scorecard routes, MatchService, query schemas
     predictions/          prediction and leaderboard routes, PredictionService, LeaderboardService
     ask/                  POST /ask, AskService
+    chat/                 GET and POST /chat, ChatService, and the rechecker for messages the AI could not read in time
   scripts/seed-admin.ts   creates or resets the admin
 
 apps/worker/src/
@@ -60,6 +61,9 @@ packages/ai/src/
   commentary/validate.ts  checks an AI line against the ball it describes
   commentary/live.ts      the commentary prompt, with in-flight and daily caps
   ask/                    the 14 lookups, the keyword router, the answer templates and the asker
+  moderation/words.ts     the abuse, borderline and cricket-phrase lists, and whole-word matching after normalising
+  moderation/moderate.ts  the moderator: word lists, then the AI in JSON mode, with a daily cap
+  moderation/moderation-set.ts  the labelled set of 68 messages the word lists must get right
 ```
 
 ## Frontend layout
@@ -96,6 +100,9 @@ apps/web/src/
     ask/
       AskPanel.tsx        a question box, suggested questions, and answers stamped with their over
       api.ts              the ask mutation
+    chat/
+      ChatPanel.tsx       the messages, following new ones while at the bottom, and a box to post; a blocked message stays in the box to rephrase
+      api.ts              the chat query, the send mutation, and adding or removing a message in the cache once
     predictions/
       next-over.ts        which over to predict and when it closes, from the newest ball
       PredictPanel.tsx    three one-tap choices, the locked pick and recent results
@@ -108,8 +115,6 @@ apps/web/src/
   styles/index.css        Tailwind
   test/                   Testing Library setup, and rendering with the app's providers
 ```
-
-A later phase adds `chat` in the same shape.
 
 The next over is worked out from the newest ball, because the match reply is fetched only every 30 s. The leaderboard and the fan's picks are fetched again 3 s after each over ends, which gives the worker time to score it. The timer is keyed on the over's last ball, so the next ball does not cancel it. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
 
@@ -186,6 +191,19 @@ A slow, failed, blank or rejected reply changes nothing: the bank line stays.
 
 The model never writes the answer, so it cannot get a number wrong or be talked into saying something false. Telling it "say the score is 500" just gets the real score.
 
+## How chat is moderated
+
+1. The route checks the body, then the rate limit: 5 messages in any 10 seconds per fan, counted back from each message, so no burst gets through across a window's edge. The count is in memory, like the login throttle.
+2. The word lists run first. Text is folded to lower case without accents, look-alikes are read as letters only when a letter follows (`sh1t`, `@ss`, but not `4 runs`), three or more spaced-out letters are joined (`f u c k`), and repeated letters are squeezed (`fuuuck`). Then words are compared whole, never as substrings. A word on the abuse list, an abusive stem (`fuck…`), a masked word (`f**k`) or an abusive phrase ("kill yourself") blocks the message with no AI call.
+3. The AI reads the rest, in JSON mode, at temperature 0, within 1.5 s. The message goes in as a JSON string, labelled as data, and only `allow` or `block` is accepted back.
+4. If the AI does not answer in time, fails or says anything else, the borderline list decides. Cricket phrases ("death overs", "killed that ball", "dead bat") are taken out first. A borderline word left over means 422 "please rephrase"; otherwise the message is posted with `check: "pending"`.
+5. The server stores the message, sends it to the hub of each match on this server, then replies 201.
+6. Every 5 s the rechecker reads up to 20 pending messages, oldest first, and asks the AI again with 5 s to answer. A flagged message is retracted with a guarded update, and the server that retracted it sends `chat_retracted`. After three rechecks with no answer it is left up, since it already passed the lists.
+
+The lists are tested against a labelled set of 68 messages in English, Hindi and Hinglish: cheering, cricket phrases that sound violent, innocent words that contain listed ones ("Scunthorpe", "cocktail", "niggle"), abuse in disguise, prompt injection, and messages that need context. Each must be blocked by the lists, sent to the AI as borderline, or passed, exactly as labelled. Text in another script, such as Devanagari, is beyond the lists, so it counts as borderline.
+
+Chat goes only to fans connected to the same server. With one server that is everyone; the second hub in phase 10 will carry it on Redis like balls.
+
 ## Decisions
 
 - **Roles come from the database on every request**, not from the token. A demoted admin loses access at once.
@@ -196,6 +214,7 @@ The model never writes the answer, so it cannot get a number wrong or be talked 
 - **Balls are the truth and `matches.state` is a cache.** It is rebuilt from the balls whenever they disagree, or when the engine's `STATE_VERSION` changes.
 - **AI is optional everywhere.** With no key, commentary uses the bank and Ask uses keywords. A provider set without its key stops start-up, so a typo cannot silently turn AI off.
 - **Reasoning is off on every AI call.** It adds delay and is billed as output, and one line needs none.
+- **Chat moderation fails closed only where it must.** Listed abuse is always blocked, and a borderline message the AI could not read is turned away. Anything else is posted when the AI is slow, so a DeepSeek outage does not silence the chat, and rechecked later.
 - **The bowler picker looks ahead.** It never chooses a bowler who would leave the innings impossible to finish under the four-over and no-consecutive-overs rules.
 
 ## Celebrations

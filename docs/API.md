@@ -19,6 +19,9 @@ Every error looks like this:
 | `POST /api/matches/:id/predictions` `{innings, over, bucket, loop?}` | fan | 201 `{prediction}` | 400, 401, 404, 409 `ALREADY_PREDICTED` or `OVER_LOCKED`, 503 `TRY_AGAIN` |
 | `GET /api/matches/:id/predictions/me` | fan | 200 `{predictions}` | 401, 404 |
 | `GET /api/matches/:id/leaderboard?loop=` | optional | 200 `{loop, leaderboard, me}` | 400, 404 |
+| `GET /api/matches/:id/chat` | none | 200 `{messages}` | 404 |
+| `POST /api/matches/:id/chat` `{text}` | fan | 201 `{message}` | 400, 401, 404, 422 `MESSAGE_BLOCKED` or `MESSAGE_UNCHECKED`, 429 `TOO_MANY_MESSAGES` |
+| `POST /api/matches/:id/ask` `{question}` | fan | 200 `{answer, …}` | 400, 401, 404, 429 `TOO_MANY_QUESTIONS` |
 | `POST /api/matches/demo/simulate` | admin | 200 `{matchId, status}` | 401 `UNAUTHENTICATED`, 403 `ADMIN_ONLY`, 404 |
 
 `user` is `{id, email, name, role}`, where `role` is `fan` or `admin`. Signup always creates a fan.
@@ -84,6 +87,7 @@ Connect to `/ws?matchId=demo&since=<seq>`. Every message is JSON. A ball is exac
 - The server pings every 25 s and drops a client that misses a pong. It closes sockets with 1012 when it restarts: reconnect with your last `seq`.
 - A client that cannot keep up (over 1 MB waiting to be sent for 10 s) is dropped. Reconnect to catch up.
 - When an AI line replaces a ball's bank line, clients that already have the ball get `{"type":"commentary","matchId":"demo","ballSeq":n,"text":"…","source":"live"}`. Replace that ball's `commentary` and set its `commentarySource` to `live`. It has no `seq` of its own, so it does not move your last seq. A client that has not had the ball yet gets the new line inside the ball instead. A client that connected without `since` may get the line for the ball that was newest when it joined, which it was never sent: ignore a line for a ball you do not hold. The line may never come: the bank line is a complete answer.
+- Chat is on the same socket. A new message is `{"type":"chat","message":{…}}`, the same object `POST /chat` returns. A message a later check flagged is `{"type":"chat_retracted","matchId":"demo","id":"…"}`: remove it. Neither has a `seq`, and neither is replayed: after a reconnect, fetch `GET /chat` again for what you missed.
 
 ## Predictions
 
@@ -127,6 +131,32 @@ A prediction:
 - `via` is `ai` when the AI read the question, or `keywords` when there is no AI key, or it was slower than 2.5 s, failed, or replied with something that did not fit. The answer is the same kind either way.
 - A question the match data cannot answer is still a 200, with `refused: true` and `reason`: `unsupported` (not about this match, such as predictions or the weather), `unknown_player` (no such player in this match) or `unavailable` (no ball bowled yet). `answer` then says so in words.
 - 30 questions a minute per fan, then 429 `TOO_MANY_QUESTIONS`.
+
+## Chat
+
+`POST /api/matches/:id/chat` with `{"text": "What a catch!"}`. Fans only (401 without a token). Control characters and runs of spaces become one space; the text is then 1 to 280 characters, or 400 `INVALID_INPUT`.
+
+```json
+{ "message": { "id": "6767…", "matchId": "demo", "userId": "6750…", "name": "Asha", "text": "What a catch!", "createdAt": "2026-12-26T10:00:00.000Z" } }
+```
+
+- **Rate limit:** 5 messages in any 10 seconds per fan, counted back from each message. The sixth gets 429 `TOO_MANY_MESSAGES`. A blocked message counts too.
+- **Moderation**, in this order: word lists, then the AI with a 1.5 s limit.
+
+| Case | Result |
+|---|---|
+| Abuse on the word list | 422 `MESSAGE_BLOCKED`, even if the AI is down |
+| The AI flags it | 422 `MESSAGE_BLOCKED` |
+| The AI clears it | 201 |
+| The AI is slow or fails, and the message has a borderline word | 422 `MESSAGE_UNCHECKED`: "couldn't be checked, please rephrase" |
+| The AI is slow or fails, anything else | 201, rechecked in the background; if flagged, it is retracted and every fan gets `chat_retracted` |
+| No AI key | the word lists alone; borderline messages get 422 `MESSAGE_UNCHECKED` |
+
+- Words are matched whole after normalising (case, accents, `sh1t`, `f u c k`, `fuuuck`, `f**k`), never as substrings, so "Gandhi", "chutney" and "Scunthorpe" pass. So do cricket phrases such as "death overs", "dead bat" and "killed that ball".
+- The AI sees the message only as quoted data, and only `{"verdict":"allow"}` or `{"verdict":"block"}` is accepted from it, so a message cannot instruct the moderator.
+- After the message is stored it is sent on the WebSocket to every fan of the match, then returned.
+
+`GET /api/matches/:id/chat` returns the newest 50 visible messages, oldest first, to anyone. Messages expire after 24 hours.
 
 ## Scorecard
 

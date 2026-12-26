@@ -2,7 +2,7 @@
 
 A real-time cricket match centre with AI. The brief is in [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) and the design is in [Krikbuzz_Live_Implementation_Plan.md](Krikbuzz_Live_Implementation_Plan.md).
 
-**Status:** phases 1 to 6 of 12 are done: accounts and roles; the always-live demo match with its ball feed and scorecard; the WebSocket feed with replay on reconnect; the web app's live scoreboard and ball-by-ball feed, which survive drops and airplane mode; predictions with a live leaderboard; and AI commentary and Ask the match. Deployment comes after phase 7, so there is no live link yet.
+**Status:** phases 1 to 7 of 12 are done: accounts and roles; the always-live demo match with its ball feed and scorecard; the WebSocket feed with replay on reconnect; the web app's live scoreboard and ball-by-ball feed, which survive drops and airplane mode; predictions with a live leaderboard; AI commentary and Ask the match; and fan chat with a rate limit and AI moderation. Deployment is next, so there is no live link yet.
 
 ## Develop
 
@@ -34,7 +34,7 @@ On Windows, if the build asks for `--allow=fs.read`, open the folder with a capi
 
 ## AI
 
-AI is optional. With no key, every ball gets a hand-written commentary line and Ask reads questions by keywords, so the whole app works. Put one key in `infra/.env`; keys are read only by the server and the worker, never by the browser.
+AI is optional. With no key, every ball gets a hand-written commentary line, Ask reads questions by keywords and chat is checked by word lists alone, so the whole app works. Put one key in `infra/.env`; keys are read only by the server and the worker, never by the browser.
 
 | Setting | Model | Price per million tokens, in / out |
 |---|---|---|
@@ -43,6 +43,8 @@ AI is optional. With no key, every ball gets a hand-written commentary line and 
 | `OPENROUTER_MODEL=qwen/qwen3.7-flash` | a cheaper choice on OpenRouter | $0.03 / $0.13 |
 
 Prices were checked in December 2026 and change often. The OpenRouter default is the same DeepSeek Flash model, pinned to one version so it cannot change under us, and cheaper there. A commentary call is about 300 tokens in and 30 out, so one line per ball for a whole day (about 35,000 balls) costs roughly $1 on OpenRouter and $2 to $4 on DeepSeek. `LIVE_DAILY_CAP` bounds it, and `COMMENTARY_MODE=bank` turns live commentary off. Reasoning is turned off on every call.
+
+A moderation call is about 150 tokens in and 5 out, so even 20,000 chat messages a day (`MODERATION_DAILY_CAP`) cost a few cents.
 
 If both keys are set, DeepSeek is used unless `AI_PROVIDER=openrouter`. `AI_PROVIDER=none` turns AI off. The worker logs which provider and model it uses at start-up.
 
@@ -71,6 +73,8 @@ MongoDB has no public port.
 - Commentary never contains numbers: the score is on screen beside it, and a line that cannot state a figure cannot state a wrong one. AI lines are marked "AI" in the feed.
 - Ask answers questions about this match's data only. It does not predict results or answer general cricket questions.
 - Ask is for signed-in fans, so each question counts against a person: 30 a minute. `ASK_DAILY_CAP` (20,000 by default) bounds Ask's AI calls per day across everyone, since accounts are free; past it, Ask reads questions by keywords until midnight UTC.
+- Chat is read by anyone and posted by signed-in fans: 5 messages in any 10 seconds, then 429. A blocked message counts too, so the limit also caps how often one fan can make us call the AI. Messages are one line of up to 280 characters and expire after 24 hours.
+- A message is checked by word lists first, then by the AI within 1.5 s. Abuse on the lists is blocked (422) even with the AI down. When the AI cannot answer in time, a message with a borderline word ("idiot", "kill") is turned away with "please rephrase", and anything else is posted and rechecked in the background; if the recheck flags it, it is retracted for everyone. Cricket phrases such as "death overs" and "killed that ball" pass without the AI. `MODERATION_DAILY_CAP` (20,000 by default) bounds the AI calls a day.
 - Fans predict the runs in an over, not the next ball, because the brief's buckets are runs per over. The API accepts any over not yet started (`PREDICTION_WINDOW=any`); the app offers only the next one. `next` is the strict reading.
 - "3 for the next one" means a neighbouring bucket on either side, so `6-10` neighbours both others.
 - The leaderboard is per match, and shows the finished match until the next one scores its first over.
