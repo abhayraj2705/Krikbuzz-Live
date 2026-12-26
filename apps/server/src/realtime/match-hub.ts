@@ -164,6 +164,19 @@ export class MatchHub {
     }
   }
 
+  /**
+   * Sends a message that is not a ball, such as chat, to every client now. It has no seq, so it cannot break
+   * any client's order; a client that is behind gets it ahead of balls it is still catching up on, which is
+   * fine for chat. A stalled client misses it, and fetches the chat again when it reconnects.
+   */
+  broadcast(json: string): void {
+    for (const client of this.#clients) {
+      const { socket } = client;
+      if (client.closed || !socket.open || socket.bufferedAmount > MAX_BUFFERED_BYTES) continue;
+      socket.send(json);
+    }
+  }
+
   /** Catches up from MongoDB. One at a time; a call made while one runs makes it run once more. */
   sync(): Promise<void> {
     if (this.#syncing) {

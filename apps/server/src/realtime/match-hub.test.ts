@@ -265,3 +265,33 @@ describe('live commentary', () => {
     expect(source.reads).toBe(1);
   });
 });
+
+describe('broadcast', () => {
+  it('sends a chat message to every open client, without moving any cursor', async () => {
+    const live = new FakeSocket();
+    const behind = new FakeSocket();
+    await hub.connect(live, { kind: 'live' });
+    await hub.connect(behind, { kind: 'from', seq: 8 });
+    const chat = JSON.stringify({ type: 'chat', message: { id: 'm1', text: 'What a catch' } });
+    hub.broadcast(chat);
+    expect(live.sent).toEqual([chat]);
+    expect(behind.sent.at(-1)).toBe(chat);
+    // Balls still arrive in order afterwards.
+    source.add(11);
+    hub.onPublished(ballMessage(11));
+    expect(live.seqs).toEqual([11]);
+    expect(behind.seqs).toEqual([9, 10, 11]);
+  });
+
+  it('skips closed and stalled clients', async () => {
+    const closed = new FakeSocket();
+    const stalled = new FakeSocket();
+    await hub.connect(closed, { kind: 'live' });
+    await hub.connect(stalled, { kind: 'live' });
+    closed.open = false;
+    stalled.bufferedAmount = 2_000_000;
+    hub.broadcast('{"type":"chat"}');
+    expect(closed.sent).toEqual([]);
+    expect(stalled.sent).toEqual([]);
+  });
+});

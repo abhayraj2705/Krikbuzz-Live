@@ -14,6 +14,8 @@ export interface Realtime {
   attach(server: Server): void;
   /** A ball announced on Redis for this match. */
   onPublished(matchId: string, json: string): void;
+  /** Sends a message, such as chat, to every client of a match on this server. A match nobody watches is skipped. */
+  broadcast(matchId: string, json: string): void;
   /** Closes every socket with 1012, so clients reconnect to another server. */
   close(): Promise<void>;
 }
@@ -107,6 +109,10 @@ export function createRealtime({ source, now, pingMs = 25_000 }: RealtimeOptions
 
     onPublished(matchId, json) {
       void hubs.get(matchId)?.then((hub) => hub?.onPublished(json));
+    },
+
+    broadcast(matchId, json) {
+      void hubs.get(matchId)?.then((hub) => hub?.broadcast(json));
     },
 
     async close() {
