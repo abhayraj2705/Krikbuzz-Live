@@ -1,4 +1,4 @@
-import { BallRing } from './ball-ring.ts';
+import { BallRing, type RingEntry } from './ball-ring.ts';
 import type { BallSource } from './ball-source.ts';
 import type { Since } from './since.ts';
 
@@ -20,6 +20,11 @@ const BATCH = 200;
 const MAX_BUFFERED_BYTES = 1_000_000;
 const RETRY_MS = 250;
 const STALL_LIMIT_MS = 10_000;
+/** Live lines held for balls not appended yet. A line waits a few balls at most, so this is plenty. */
+const MAX_EARLY_LINES = 50;
+
+const withLine = (json: string, text: string) =>
+  JSON.stringify({ ...(JSON.parse(json) as object), commentary: text, commentarySource: 'live' });
 
 export class Client {
   cursor: number;
@@ -57,6 +62,11 @@ export class MatchHub {
   #timer: ReturnType<typeof setInterval> | null = null;
   #syncing: Promise<void> | null = null;
   #syncAgain = false;
+  /**
+   * Live lines that came before their ball. A read from MongoDB that started before the worker stored the
+   * line returns the ball with its bank line; the held line is put in when that ball is appended.
+   */
+  readonly #earlyLines = new Map<number, string>();
 
   constructor(matchId: string, source: BallSource, options: HubOptions) {
     this.matchId = matchId;
@@ -125,7 +135,7 @@ export class MatchHub {
     }
     const seq = message?.seq;
     if (typeof seq !== 'number' || seq <= this.head) return;
-    if (seq === this.head + 1 && this.#ring.append({ seq, json })) {
+    if (seq === this.head + 1 && this.#append({ seq, json })) {
       this.#pumpAll();
       return;
     }
@@ -134,13 +144,16 @@ export class MatchHub {
 
   /**
    * Puts the live line into the held ball, so clients that have not had it yet get the new text with it,
-   * and tells the clients that already have it. A ball not held yet will come from MongoDB, line included.
+   * and tells the clients that already have it. A ball not held yet gets the line when it is appended.
    */
   #onCommentary(ballSeq: unknown, text: unknown): void {
     if (typeof ballSeq !== 'number' || typeof text !== 'string' || !text || text.length > 500) return;
-    const updated = this.#ring.update(ballSeq, (json) =>
-      JSON.stringify({ ...(JSON.parse(json) as object), commentary: text, commentarySource: 'live' }),
-    );
+    if (ballSeq > this.head) {
+      if (this.#earlyLines.size >= MAX_EARLY_LINES) this.#earlyLines.delete(this.#earlyLines.keys().next().value!);
+      this.#earlyLines.set(ballSeq, text);
+      return;
+    }
+    const updated = this.#ring.update(ballSeq, (json) => withLine(json, text));
     if (!updated) return;
     const out = JSON.stringify({ type: 'commentary', matchId: this.matchId, ballSeq, text, source: 'live' });
     for (const client of this.#clients) {
@@ -173,8 +186,18 @@ export class MatchHub {
     if (!window) return;
     this.#ring.trimBefore(window.oldestSeq);
     let added = false;
-    for (const ball of window.balls) added = this.#ring.append(ball) || added;
+    for (const ball of window.balls) added = this.#append(ball) || added;
     if (added) this.#pumpAll();
+  }
+
+  /** Appends the next ball, with its live line if that came first. */
+  #append(entry: RingEntry): boolean {
+    const text = this.#earlyLines.get(entry.seq);
+    const appended = this.#ring.append(text === undefined ? entry : { seq: entry.seq, json: withLine(entry.json, text) });
+    if (appended && this.#earlyLines.size > 0) {
+      for (const seq of this.#earlyLines.keys()) if (seq <= this.head) this.#earlyLines.delete(seq);
+    }
+    return appended;
   }
 
   #pumpAll(): void {

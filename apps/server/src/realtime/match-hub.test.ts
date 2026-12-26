@@ -234,7 +234,7 @@ describe('live commentary', () => {
     expect(socket.messages[0]).toMatchObject({ seq: 9, commentary: 'Narayan beats the edge.', commentarySource: 'live' });
   });
 
-  it('ignores lines for balls it does not hold, and malformed ones', async () => {
+  it('sends nothing for a line whose ball it does not hold yet, and ignores malformed ones', async () => {
     const socket = new FakeSocket();
     await hub.connect(socket, { kind: 'live' });
     hub.onPublished(commentary(11));
@@ -244,6 +244,19 @@ describe('live commentary', () => {
     hub.onPublished(JSON.stringify({ type: 'commentary', ballSeq: 10, text: 'x'.repeat(501) }));
     expect(socket.sent).toEqual([]);
     expect(hub.head).toBe(10);
+  });
+
+  it('keeps a line that comes before its ball, and puts it in when the ball is read from the database', async () => {
+    const socket = new FakeSocket();
+    await hub.connect(socket, { kind: 'live' });
+    // The ball's Redis message was lost; the database read returns it with its bank line, after the live line came.
+    hub.onPublished(commentary(11, 'Menon cuts hard.'));
+    source.add(11, 12);
+    await hub.sync();
+    expect(socket.messages).toEqual([
+      { type: 'ball', seq: 11, commentary: 'Menon cuts hard.', commentarySource: 'live' },
+      { type: 'ball', seq: 12 },
+    ]);
   });
 
   it('a commentary message is never taken for a ball', () => {

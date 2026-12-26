@@ -83,7 +83,7 @@ Connect to `/ws?matchId=demo&since=<seq>`. Every message is JSON. A ball is exac
 - After a `reset`, set your last seq to `oldestSeq - 1` or `head`, or your gap check will keep reconnecting.
 - The server pings every 25 s and drops a client that misses a pong. It closes sockets with 1012 when it restarts: reconnect with your last `seq`.
 - A client that cannot keep up (over 1 MB waiting to be sent for 10 s) is dropped. Reconnect to catch up.
-- When an AI line replaces a ball's bank line, clients that already have the ball get `{"type":"commentary","matchId":"demo","ballSeq":n,"text":"…","source":"live"}`. Replace that ball's `commentary` and set its `commentarySource` to `live`. It has no `seq` of its own, so it does not move your last seq. A client that has not had the ball yet gets the new line inside the ball instead. The line may never come: the bank line is a complete answer.
+- When an AI line replaces a ball's bank line, clients that already have the ball get `{"type":"commentary","matchId":"demo","ballSeq":n,"text":"…","source":"live"}`. Replace that ball's `commentary` and set its `commentarySource` to `live`. It has no `seq` of its own, so it does not move your last seq. A client that has not had the ball yet gets the new line inside the ball instead. A client that connected without `since` may get the line for the ball that was newest when it joined, which it was never sent: ignore a line for a ball you do not hold. The line may never come: the bank line is a complete answer.
 
 ## Predictions
 

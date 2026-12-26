@@ -12,6 +12,8 @@ const wsUrl = (query: string) => `${target.replace(/^http/, 'ws')}/ws?${query}`;
 interface Message {
   type: string;
   seq?: number;
+  /** On a commentary message: the ball it replaces the line of. */
+  ballSeq?: number;
   createdAt?: string;
 }
 
@@ -46,7 +48,16 @@ const contiguous = (s: number[]) => s.every((v, i) => i === 0 || v === s[i - 1]!
 it('streams live balls with increasing seq', async () => {
   const { messages } = await collect('matchId=demo', (m) => seqs(m).length >= 2);
   expect(contiguous(seqs(messages))).toBe(true);
-  for (const m of messages) expect(m.type).toBe('ball');
+  // Since phase 6, a live AI line may arrive between balls, but never before its ball: a ball still to come
+  // carries its newest line. A client that joins live may get the line for the ball current when it joined.
+  const lined = new Set<number>();
+  for (const m of messages) {
+    if (m.type === 'ball') expect(lined.has(m.seq!)).toBe(false);
+    else {
+      expect(m.type).toBe('commentary');
+      lined.add(m.ballSeq!);
+    }
+  }
 });
 
 it('replays the window for since=0, then goes live', async () => {
