@@ -87,7 +87,9 @@ describe('createModerator', () => {
     await expect(moderator.check('three')).resolves.toEqual({ verdict: 'allow', via: 'words', recheck: false });
     await expect(moderator.check('you idiot')).resolves.toEqual({ verdict: 'unchecked' });
     expect(complete).toHaveBeenCalledTimes(2);
+    expect(moderator.usage()).toEqual({ used: 2, cap: 2 });
     time += 60_000;
+    expect(moderator.usage()).toEqual({ used: 0, cap: 2 });
     await expect(moderator.check('four')).resolves.toMatchObject({ via: 'ai' });
   });
 });

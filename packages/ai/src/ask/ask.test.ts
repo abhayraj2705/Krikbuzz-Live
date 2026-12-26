@@ -98,10 +98,12 @@ describe('createAsker', () => {
     expect((await asker.ask('how we looking?', match)).via).toBe('ai');
     expect((await asker.ask('how we looking?', match)).via).toBe('ai');
     expect(log).toHaveBeenCalledWith(expect.stringContaining('2 model calls'));
+    expect(asker.usage()).toEqual({ used: 2, cap: 2 });
     // Past the cap, keywords still answer.
     await expect(asker.ask("What's the score?", match)).resolves.toMatchObject({ via: 'keywords', refused: false });
     expect(complete).toHaveBeenCalledTimes(2);
     time += 60_000;
+    expect(asker.usage()).toEqual({ used: 0, cap: 2 });
     expect((await asker.ask('how we looking?', match)).via).toBe('ai');
     expect(complete).toHaveBeenCalledTimes(3);
   });

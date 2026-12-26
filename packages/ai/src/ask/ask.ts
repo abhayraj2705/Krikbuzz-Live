@@ -91,6 +91,11 @@ export function createAsker({ llm, timeoutMs = ASK_TIMEOUT_MS, dailyCap = ASK_DA
   }
 
   return {
+    /** Model calls made today, UTC, against the daily cap. */
+    usage(): { used: number; cap: number } {
+      return { used: dayOf(now()) === day ? today : 0, cap: dailyCap };
+    },
+
     async ask(question: string, view: MatchView | null): Promise<AskResult> {
       const refuse = (reason: RefusalReason, via: AskResult['via']): AskResult => ({
         answer: REFUSAL_TEXT[reason],

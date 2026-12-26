@@ -4,6 +4,8 @@ import type { Db } from 'mongodb';
 import { createAuthGuards } from './middleware/auth.ts';
 import { cors } from './middleware/cors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
+import { adminRoutes } from './modules/admin/admin.routes.ts';
+import { createAdminService } from './modules/admin/admin.service.ts';
 import { askRoutes } from './modules/ask/ask.routes.ts';
 import { createAskService } from './modules/ask/ask.service.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
@@ -73,8 +75,22 @@ export function createApp({
     ),
   );
 
-  app.use('/api/matches', askRoutes(createAskService(db, createAsker({ llm, log, now, dailyCap: askDailyCap })), guards, now));
+  const asker = createAsker({ llm, log, now, dailyCap: askDailyCap });
+  app.use('/api/matches', askRoutes(createAskService(db, asker), guards, now));
   app.use('/api/matches', chatRoutes(createChatService(db, { moderator, now, broadcast }), guards, now));
+  app.use(
+    '/api/admin',
+    adminRoutes(
+      createAdminService(db, {
+        now,
+        broadcast,
+        ai: llm && { provider: llm.provider, model: llm.model },
+        askUsage: () => asker.usage(),
+        moderationUsage: () => moderator.usage(),
+      }),
+      guards,
+    ),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

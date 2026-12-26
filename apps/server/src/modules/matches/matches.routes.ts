@@ -1,3 +1,4 @@
+import type { SimulateReply } from '@krikbuzz/contracts';
 import { Router } from 'express';
 import { notFound } from '../../common/http-error.ts';
 import { validate } from '../../common/validate.ts';
@@ -24,7 +25,8 @@ export function matchRoutes(matches: MatchService, guards: AuthGuards) {
   router.post('/:id/simulate', ...guards.requireAdmin, (req, res) => {
     // Only the demo exists, and it always runs. This must never pause or reset it.
     if (req.params.id !== 'demo') throw notFound('MATCH_NOT_FOUND', 'There is no such match.');
-    res.json({ matchId: 'demo', status: 'already running' });
+    const reply: SimulateReply = { matchId: 'demo', status: 'already running' };
+    res.json(reply);
   });
 
   return router;

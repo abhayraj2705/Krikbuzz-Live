@@ -109,6 +109,11 @@ export function createModerator({
       return askAi(text, recheckTimeoutMs);
     },
 
+    /** AI calls made today, UTC, against the daily cap. */
+    usage(): { used: number; cap: number } {
+      return { used: dayOf(now()) === day ? today : 0, cap: dailyCap };
+    },
+
     /** True when rechecks can ever succeed. */
     get usesAi() {
       return llm !== null;

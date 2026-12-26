@@ -203,3 +203,4 @@ export interface ScorecardReply {
 export * from './predictions.ts';
 export * from './ask.ts';
 export * from './chat.ts';
+export * from './admin.ts';
