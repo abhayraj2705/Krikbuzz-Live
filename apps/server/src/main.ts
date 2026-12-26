@@ -14,6 +14,7 @@ const app = createApp({
   now: Date.now,
   predictionWindow: config.predictionWindow,
   llm: config.llm && createLlmClient(config.llm),
+  askDailyCap: config.askDailyCap,
   log: (message) => console.warn(message),
 });
 console.log(config.llm ? `Ask reads questions with ${config.llm.provider} (${config.llm.model})` : 'Ask reads questions by keywords only');

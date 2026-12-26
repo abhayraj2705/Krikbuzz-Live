@@ -25,11 +25,13 @@ export interface AppDeps {
   predictionWindow?: PredictionWindow;
   /** Reads Ask questions. Null or missing: Ask runs on the keyword router alone. */
   llm?: LlmClient | null;
+  /** Ask's model calls per UTC day. Defaults to ASK_DAILY_CAP. */
+  askDailyCap?: number;
   log?: (message: string) => void;
 }
 
 /** Builds the Express app. Everything it depends on is passed in, so tests can supply their own. */
-export function createApp({ db, jwtSecret, now, predictionWindow = 'any', llm = null, log = () => {} }: AppDeps) {
+export function createApp({ db, jwtSecret, now, predictionWindow = 'any', llm = null, askDailyCap, log = () => {} }: AppDeps) {
   const users = createUserRepository(db);
   const tokens = createTokenService({ secret: jwtSecret, now });
   const guards = createAuthGuards({ users, tokens });
@@ -50,7 +52,7 @@ export function createApp({ db, jwtSecret, now, predictionWindow = 'any', llm = 
     ),
   );
 
-  app.use('/api/matches', askRoutes(createAskService(db, createAsker({ llm, log })), guards, now));
+  app.use('/api/matches', askRoutes(createAskService(db, createAsker({ llm, log, now, dailyCap: askDailyCap })), guards, now));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

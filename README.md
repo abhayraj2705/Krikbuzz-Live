@@ -70,7 +70,7 @@ MongoDB has no public port.
 - `GET /balls` and replay keep only the last three matches (about 30 minutes). See [docs/API.md](docs/API.md).
 - Commentary never contains numbers: the score is on screen beside it, and a line that cannot state a figure cannot state a wrong one. AI lines are marked "AI" in the feed.
 - Ask answers questions about this match's data only. It does not predict results or answer general cricket questions.
-- Ask is for signed-in fans, so each question counts against a person: 30 a minute.
+- Ask is for signed-in fans, so each question counts against a person: 30 a minute. `ASK_DAILY_CAP` (20,000 by default) bounds Ask's AI calls per day across everyone, since accounts are free; past it, Ask reads questions by keywords until midnight UTC.
 - Fans predict the runs in an over, not the next ball, because the brief's buckets are runs per over. The API accepts any over not yet started (`PREDICTION_WINDOW=any`); the app offers only the next one. `next` is the strict reading.
 - "3 for the next one" means a neighbouring bucket on either side, so `6-10` neighbours both others.
 - The leaderboard is per match, and shows the finished match until the next one scores its first over.

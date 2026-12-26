@@ -90,6 +90,22 @@ describe('createAsker', () => {
     });
   });
 
+  it('stops calling the model once the daily cap is used, and starts again the next UTC day', async () => {
+    const { llm, complete } = fakeLlm(() => Promise.resolve('{"intents":[{"intent":"score"}]}'));
+    let time = Date.UTC(2026, 11, 24, 23, 59);
+    const log = vi.fn();
+    const asker = createAsker({ llm, dailyCap: 2, now: () => time, log });
+    expect((await asker.ask('how we looking?', match)).via).toBe('ai');
+    expect((await asker.ask('how we looking?', match)).via).toBe('ai');
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('2 model calls'));
+    // Past the cap, keywords still answer.
+    await expect(asker.ask("What's the score?", match)).resolves.toMatchObject({ via: 'keywords', refused: false });
+    expect(complete).toHaveBeenCalledTimes(2);
+    time += 60_000;
+    expect((await asker.ask('how we looking?', match)).via).toBe('ai');
+    expect(complete).toHaveBeenCalledTimes(3);
+  });
+
   it('asks once per lookup, even if the plan repeats one', async () => {
     const { llm } = fakeLlm(() => Promise.resolve('{"intents":[{"intent":"score"},{"intent":"score"}]}'));
     const { answer } = await createAsker({ llm }).ask('score score', match);

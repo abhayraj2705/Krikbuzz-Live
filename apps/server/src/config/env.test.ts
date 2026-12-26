@@ -12,12 +12,18 @@ it('fills in defaults', () => {
     redisUrl: null,
     predictionWindow: 'any',
     llm: null,
+    askDailyCap: 20_000,
   });
 });
 
 it('reads the AI provider for Ask', () => {
   expect(loadConfig({ ...valid, DEEPSEEK_API_KEY: 'k' }).llm).toEqual({ provider: 'deepseek', apiKey: 'k', model: 'deepseek-flash' });
   expect(() => loadConfig({ ...valid, AI_PROVIDER: 'openrouter' })).toThrow(/OPENROUTER_API_KEY/);
+});
+
+it('reads the daily cap on Ask model calls', () => {
+  expect(loadConfig({ ...valid, ASK_DAILY_CAP: '500' }).askDailyCap).toBe(500);
+  expect(() => loadConfig({ ...valid, ASK_DAILY_CAP: '-1' })).toThrow(/ASK_DAILY_CAP/);
 });
 
 it('reads the prediction window', () => {

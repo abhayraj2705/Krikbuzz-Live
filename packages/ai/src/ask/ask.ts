@@ -5,6 +5,8 @@ import { INTENTS, type Intent, MAX_INTENTS, Plan } from './intents.ts';
 import { routeByKeywords } from './router.ts';
 
 export const ASK_TIMEOUT_MS = 2500;
+/** Model calls per UTC day for Ask, across all fans, to bound the bill. Past it, Ask reads by keywords. */
+export const ASK_DAILY_CAP = 20_000;
 
 export interface AskResult {
   answer: string;
@@ -40,16 +42,35 @@ export interface AskerOptions {
   /** Null runs Ask on the keyword router alone. */
   llm: LlmClient | null;
   timeoutMs?: number;
+  /** Model calls allowed per UTC day. Signing up is free, so a per-fan limit alone does not bound the bill. */
+  dailyCap?: number;
+  now?: () => number;
   log?: (message: string) => void;
 }
+
+const dayOf = (ms: number) => Math.floor(ms / 86_400_000);
 
 /**
  * Answers a fan's question. The model only picks lookups from a fixed list; every number and name in the
  * answer is computed from the stored match and written from a template, so the model cannot make one up.
  */
-export function createAsker({ llm, timeoutMs = ASK_TIMEOUT_MS, log = () => {} }: AskerOptions) {
+export function createAsker({ llm, timeoutMs = ASK_TIMEOUT_MS, dailyCap = ASK_DAILY_CAP, now = Date.now, log = () => {} }: AskerOptions) {
+  let day = dayOf(now());
+  let today = 0;
+
+  /** Counts one model call, or false when today's are used up. */
+  function takeCall(): boolean {
+    if (dayOf(now()) !== day) {
+      day = dayOf(now());
+      today = 0;
+    }
+    if (today >= dailyCap) return false;
+    if (++today === dailyCap) log(`Ask used its ${dailyCap} model calls for today: keywords only until midnight UTC`);
+    return true;
+  }
+
   async function plan(question: string, roster: string[]): Promise<{ intents: Intent[]; via: AskResult['via'] }> {
-    if (llm) {
+    if (llm && takeCall()) {
       try {
         const reply = await llm.complete({
           system: planPrompt(roster),

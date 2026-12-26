@@ -1,4 +1,4 @@
-import { llmConfigFromEnv } from '@krikbuzz/ai';
+import { ASK_DAILY_CAP, llmConfigFromEnv } from '@krikbuzz/ai';
 import { z } from 'zod';
 
 const Env = z.object({
@@ -10,12 +10,14 @@ const Env = z.object({
   REDIS_URL: z.string().min(1).optional(),
   /** any: fans may predict any over not yet started. next: only the next over, the strict reading of the brief. */
   PREDICTION_WINDOW: z.enum(['any', 'next']).default('any'),
+  /** Ask's model calls per UTC day, across all fans. Past it, Ask reads questions by keywords. */
+  ASK_DAILY_CAP: z.coerce.number().int().min(0).default(ASK_DAILY_CAP),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = Env.safeParse(env);
   if (!parsed.success) throw new Error(`Bad environment:\n${z.prettifyError(parsed.error)}`);
-  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW } = parsed.data;
+  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW, ASK_DAILY_CAP: askDailyCap } = parsed.data;
   return {
     port: PORT,
     mongoUrl: MONGO_URL,
@@ -25,5 +27,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     predictionWindow: PREDICTION_WINDOW,
     /** Reads Ask questions; null runs Ask on keywords. Throws on a provider with no key. */
     llm: llmConfigFromEnv(env),
+    askDailyCap,
   };
 }
