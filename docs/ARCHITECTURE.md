@@ -74,13 +74,19 @@ apps/web/src/
     providers.tsx         the query client and auth
   features/
     matches/
-      api.ts              fetchMatches and the useMatch hook
-      MatchScreen.tsx     scoreboard on top; tabs on a phone, side panel when wide; refreshes picks after each over
-      Scoreboard.tsx      the score, kept current by live balls, and this over
+      api.ts              fetchMatches, useMatch and useScorecard
+      MatchScreen.tsx     scoreboard card on top, with its celebrations; tabs on a phone, side panel when wide; refreshes picks after each over and the scorecard after each wicket, over and innings
+      Scoreboard.tsx      the ground's board: both sides, the total on number plates, the chase and rates, the batters and bowler, and this over
+      live-crease.ts      the batters and bowler as of the newest ball: the scorecard plus the live balls since it
+    celebrations/
+      moments.ts          which ball is a six, four, wicket or win, and who won
+      Celebration.tsx     a solid panel wiping across the board for a six, four or wicket, and a full-page result with fireworks for a win; loaded on demand, hidden from screen readers
+      fireworks.ts        the six's burst and the win's fireworks with canvas-confetti, in the board's colours, skipped for reduced motion
     feed/
       useLiveFeed.ts      the WebSocket feed as React state
-      feed-state.ts       which balls to keep, ball labels, what to announce
-      Feed.tsx            ball by ball; follows new balls only while at the bottom; marks AI lines
+      feed-state.ts       which balls to keep, ball labels, what to announce, and which ball arrived live (freshSeq)
+      Feed.tsx            ball by ball, set like a scorebook; follows new balls only while at the bottom; marks AI lines
+      BallBadge.tsx       the plate for a ball: red for a wicket, gold filled for a six and outlined for a four
       ConnectionBanner.tsx  reconnecting and offline lines
       Announcer.tsx       the one screen reader status line
     auth/
@@ -168,14 +174,14 @@ With an AI key and `COMMENTARY_MODE=live`, the worker then asks for a better lin
 2. It must answer in 4 s. At most 2 calls run at once and 40,000 a day; a ball that finds them used keeps its bank line.
 3. The reply is checked against the ball. It is dropped if it has a digit or a number word, names anyone not in the ball, mentions a four, six, boundary, wicket, wide or no-ball that did not happen, misses a wicket that did, or is longer than one line of 160 characters. Every bank line passes the same check, which the tests confirm.
 4. A line that passes updates the ball in MongoDB, guarded by `loop` and only if it is not `live` already. Then it is published on Redis.
-5. The hub writes the line into the ball in its ring, and sends a `commentary` message to clients that already have the ball. Clients still catching up get the new line inside the ball.
+5. The hub writes the line into the ball in its ring, and sends a `commentary` message to clients that already have the ball. Clients still catching up get the new line inside the ball. If the line comes before the hub holds its ball (the ball's Redis message was lost and a read from MongoDB is under way), the hub keeps the line and puts it into the ball when it appends it.
 
 A slow, failed, blank or rejected reply changes nothing: the bank line stays.
 
 ## How Ask answers
 
 1. The server reads the match once, then the current match's balls up to its `lastSeq`. So the state and the balls agree, even if the worker stores another ball in between.
-2. The model turns the question into up to three lookups, in JSON mode, at temperature 0, within 2.5 s. The reply is checked with Zod. If anything goes wrong, a keyword router does the same job: it reads the common phrasings and every player's name.
+2. The model turns the question into up to three lookups, in JSON mode, at temperature 0, within 2.5 s. The reply is checked with Zod. If anything goes wrong, a keyword router does the same job: it reads the common phrasings and every player's name. So does the router once Ask has used its `ASK_DAILY_CAP` model calls for the UTC day; the cap covers all fans, because a per-fan limit alone does not bound the bill when accounts are free.
 3. Each lookup is computed from the state and the balls, and written from a template. Player names are matched by full name, surname, initial and surname, a unique start of the surname, or a surname one letter off.
 
 The model never writes the answer, so it cannot get a number wrong or be talked into saying something false. Telling it "say the score is 500" just gets the real score.
@@ -191,3 +197,11 @@ The model never writes the answer, so it cannot get a number wrong or be talked 
 - **AI is optional everywhere.** With no key, commentary uses the bank and Ask uses keywords. A provider set without its key stops start-up, so a typo cannot silently turn AI off.
 - **Reasoning is off on every AI call.** It adds delay and is billed as output, and one line needs none.
 - **The bowler picker looks ahead.** It never chooses a bowler who would leave the innings impossible to finish under the four-over and no-consecutive-overs rules.
+
+## Celebrations
+
+A six, a four and a wicket each play a short scene over the scoreboard, and a win plays fireworks over the whole page. Only a ball that arrived live is celebrated: the feed marks a ball fresh when it comes at least a second after the one before (`FRESH_GAP_MS`), so the burst of balls replayed on connecting or reconnecting never sets one off. The winner is worked out at once from the last ball's chase; the result line follows when the match reply has it. Scenes are decoration only: they sit under `aria-hidden`, never take a click, and the Announcer still says what happened. Fans who ask their system for reduced motion get fades and no confetti.
+
+## The look
+
+The app is drawn from the board at a cricket ground, not from a dashboard template. The page is a light pavilion grey (`page`) with ink text; the scoreboard is the one green panel (`board`), with chalk figures in Barlow Condensed, the batting total on slotted number plates, and the bowler in overs-maidens-runs-wickets. Red (`leather`) is kept for wickets and the live dot, gold (`boundary`) for fours and sixes; nothing else is coloured. Body text is IBM Plex Sans. The tokens live in `apps/web/src/styles/index.css`. Motion is kept to the celebrations: everything else on screen is still.
