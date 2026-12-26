@@ -1,4 +1,4 @@
-import { createAsker, type LlmClient } from '@krikbuzz/ai';
+import { createAsker, createModerator, type LlmClient, type Moderator } from '@krikbuzz/ai';
 import express from 'express';
 import type { Db } from 'mongodb';
 import { createAuthGuards } from './middleware/auth.ts';
@@ -6,6 +6,8 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { askRoutes } from './modules/ask/ask.routes.ts';
 import { createAskService } from './modules/ask/ask.service.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
+import { chatRoutes } from './modules/chat/chat.routes.ts';
+import { type Broadcast, createChatService } from './modules/chat/chat.service.ts';
 import { createAuthService } from './modules/auth/auth.service.ts';
 import { createTokenService } from './modules/auth/token.service.ts';
 import { healthRoutes } from './modules/health/health.routes.ts';
@@ -27,11 +29,25 @@ export interface AppDeps {
   llm?: LlmClient | null;
   /** Ask's model calls per UTC day. Defaults to ASK_DAILY_CAP. */
   askDailyCap?: number;
+  /** Checks chat messages. Defaults to one on `llm`, or the word lists alone without it. */
+  moderator?: Moderator;
+  /** Sends a message to a match's connected fans. Defaults to nobody, for tests that only use HTTP. */
+  broadcast?: Broadcast;
   log?: (message: string) => void;
 }
 
 /** Builds the Express app. Everything it depends on is passed in, so tests can supply their own. */
-export function createApp({ db, jwtSecret, now, predictionWindow = 'any', llm = null, askDailyCap, log = () => {} }: AppDeps) {
+export function createApp({
+  db,
+  jwtSecret,
+  now,
+  predictionWindow = 'any',
+  llm = null,
+  askDailyCap,
+  moderator = createModerator({ llm, now, log: (m) => log(m) }),
+  broadcast = () => {},
+  log = () => {},
+}: AppDeps) {
   const users = createUserRepository(db);
   const tokens = createTokenService({ secret: jwtSecret, now });
   const guards = createAuthGuards({ users, tokens });
@@ -53,6 +69,7 @@ export function createApp({ db, jwtSecret, now, predictionWindow = 'any', llm = 
   );
 
   app.use('/api/matches', askRoutes(createAskService(db, createAsker({ llm, log, now, dailyCap: askDailyCap })), guards, now));
+  app.use('/api/matches', chatRoutes(createChatService(db, { moderator, now, broadcast }), guards, now));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

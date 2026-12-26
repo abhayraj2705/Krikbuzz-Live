@@ -13,6 +13,7 @@ it('fills in defaults', () => {
     predictionWindow: 'any',
     llm: null,
     askDailyCap: 20_000,
+    moderationDailyCap: 20_000,
   });
 });
 
@@ -24,6 +25,11 @@ it('reads the AI provider for Ask', () => {
 it('reads the daily cap on Ask model calls', () => {
   expect(loadConfig({ ...valid, ASK_DAILY_CAP: '500' }).askDailyCap).toBe(500);
   expect(() => loadConfig({ ...valid, ASK_DAILY_CAP: '-1' })).toThrow(/ASK_DAILY_CAP/);
+});
+
+it('reads the daily cap on moderation calls', () => {
+  expect(loadConfig({ ...valid, MODERATION_DAILY_CAP: '0' }).moderationDailyCap).toBe(0);
+  expect(() => loadConfig({ ...valid, MODERATION_DAILY_CAP: 'lots' })).toThrow(/MODERATION_DAILY_CAP/);
 });
 
 it('reads the prediction window', () => {

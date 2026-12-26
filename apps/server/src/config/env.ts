@@ -1,4 +1,4 @@
-import { ASK_DAILY_CAP, llmConfigFromEnv } from '@krikbuzz/ai';
+import { ASK_DAILY_CAP, llmConfigFromEnv, MODERATION_DAILY_CAP } from '@krikbuzz/ai';
 import { z } from 'zod';
 
 const Env = z.object({
@@ -12,12 +12,15 @@ const Env = z.object({
   PREDICTION_WINDOW: z.enum(['any', 'next']).default('any'),
   /** Ask's model calls per UTC day, across all fans. Past it, Ask reads questions by keywords. */
   ASK_DAILY_CAP: z.coerce.number().int().min(0).default(ASK_DAILY_CAP),
+  /** Chat moderation's AI calls per UTC day, across all fans. Past it, only the word lists run. */
+  MODERATION_DAILY_CAP: z.coerce.number().int().min(0).default(MODERATION_DAILY_CAP),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = Env.safeParse(env);
   if (!parsed.success) throw new Error(`Bad environment:\n${z.prettifyError(parsed.error)}`);
-  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW, ASK_DAILY_CAP: askDailyCap } = parsed.data;
+  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW, ASK_DAILY_CAP: askDailyCap, MODERATION_DAILY_CAP: moderationDailyCap } =
+    parsed.data;
   return {
     port: PORT,
     mongoUrl: MONGO_URL,
@@ -28,5 +31,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     /** Reads Ask questions; null runs Ask on keywords. Throws on a provider with no key. */
     llm: llmConfigFromEnv(env),
     askDailyCap,
+    moderationDailyCap,
   };
 }
