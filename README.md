@@ -71,6 +71,7 @@ MongoDB has no public port.
 The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_API_URL`.
 
 1. On Vercel, set the project's root directory to `apps/web`, and add the environment variable `VITE_API_URL` with the API's address, such as `https://api.example.com`, with no trailing slash. Redeploy, since it is read at build time.
+   `apps/web/vercel.json` sends every path to the app, so `/admin` opens on a reload or a shared link.
 2. On the server, put the app's origin in `CORS_ORIGINS` in `infra/.env`, such as `https://your-app.vercel.app`, and restart the server. Other origins get no CORS headers. The WebSocket needs no setting.
 
 ## Assumptions
@@ -89,4 +90,5 @@ The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_A
 
 - Passwords need at least 6 characters.
 - `demo` is the only match. For an admin, `simulate` on it answers "already running".
+- Admins get an admin page at `/admin`, linked from the header: match health, AI use against the daily caps, accounts, and chat moderation. The web app is the same for everyone else.
 - Ten failed logins for one email within 5 minutes block that email until the 5 minutes end.

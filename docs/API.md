@@ -23,6 +23,9 @@ Every error looks like this:
 | `POST /api/matches/:id/chat` `{text}` | fan | 201 `{message}` | 400, 401, 404, 422 `MESSAGE_BLOCKED` or `MESSAGE_UNCHECKED`, 429 `TOO_MANY_MESSAGES` |
 | `POST /api/matches/:id/ask` `{question}` | fan | 200 `{answer, …}` | 400, 401, 404, 429 `TOO_MANY_QUESTIONS` |
 | `POST /api/matches/demo/simulate` | admin | 200 `{matchId, status}` | 401 `UNAUTHENTICATED`, 403 `ADMIN_ONLY`, 404 |
+| `GET /api/admin/overview` | admin | 200, see Admin | 401, 403 |
+| `GET /api/admin/matches/:id/chat` | admin | 200 `{messages}` | 401, 403, 404 |
+| `POST /api/admin/chat/:messageId/retract` | admin | 200 `{id, removed}` | 401, 403, 404 `MESSAGE_NOT_FOUND` |
 
 `user` is `{id, email, name, role}`, where `role` is `fan` or `admin`. Signup always creates a fan.
 
@@ -159,6 +162,16 @@ A prediction:
 - After the message is stored it is sent on the WebSocket to every fan of the match, then returned.
 
 `GET /api/matches/:id/chat` returns the newest 50 visible messages, oldest first, to anyone. Messages expire after 24 hours.
+
+## Admin
+
+Every `/api/admin` route is for admins: 401 without a token, 403 `ADMIN_ONLY` for a fan. The role is read from the database on each request.
+
+- `GET /api/admin/overview`: the demo match (`loop`, `lastSeq`, `innings`, `score`, `complete`, `lastBallAt`), the AI provider and model (null with no key), Ask's and moderation's calls today against their caps, balls today and how many have a live AI line, chat posted, awaiting recheck and removed in the last 24 hours, and the number of fans and admins. `serverTime` lets a client work out the last ball's age without trusting its own clock.
+- `GET /api/admin/matches/:id/chat`: the newest 100 messages, newest first, removed ones included, each with `status` (`visible` or `retracted`) and `awaitingRecheck`.
+- `POST /api/admin/chat/:messageId/retract`: removes a message for everyone, who get `chat_retracted` on the WebSocket. `removed` is false if it was already removed; nothing is sent again.
+
+The web app's admin page is at `/admin`.
 
 ## Scorecard
 

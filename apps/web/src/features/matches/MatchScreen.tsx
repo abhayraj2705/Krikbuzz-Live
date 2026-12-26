@@ -4,7 +4,7 @@ import { panelId, TabList, tabId } from '../../shared/ui/Tabs.tsx';
 import { useMediaQuery } from '../../shared/ui/useMediaQuery.ts';
 import { AskPanel } from '../ask/AskPanel.tsx';
 import { momentOf } from '../celebrations/moments.ts';
-import { useAuth } from '../auth/auth-context.ts';
+import { AccountMenu } from '../auth/AccountMenu.tsx';
 import { addChatMessage, CHAT_KEY, removeChatMessage } from '../chat/api.ts';
 import { ChatPanel } from '../chat/ChatPanel.tsx';
 import { Announcer } from '../feed/Announcer.tsx';
@@ -45,19 +45,6 @@ function Panel({ id, selected, className, children }: { id: string; selected: st
       className={`${id === selected ? 'flex' : 'hidden'} relative min-h-0 flex-col lg:flex ${className}`}
     >
       {children}
-    </div>
-  );
-}
-
-function Account() {
-  const { user, signOut } = useAuth();
-  if (!user) return null;
-  return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="hidden max-w-40 truncate text-muted sm:inline">{user.name}</span>
-      <button type="button" onClick={signOut} className="min-h-11 px-1 text-ink underline underline-offset-2">
-        Log out
-      </button>
     </div>
   );
 }
@@ -135,7 +122,7 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
     <div className="mx-auto flex h-dvh max-w-6xl flex-col">
       <header className="flex min-h-14 shrink-0 items-center justify-between gap-4 px-4">
         <h1 className="font-board text-2xl font-bold tracking-tight">Krikbuzz</h1>
-        <Account />
+        <AccountMenu page="match" />
       </header>
       <ConnectionBanner status={feed.status} lastBallAt={feed.lastBallAt} />
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:gap-8 lg:px-4 lg:pb-4">

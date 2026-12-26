@@ -44,6 +44,7 @@ apps/server/src/
     predictions/          prediction and leaderboard routes, PredictionService, LeaderboardService
     ask/                  POST /ask, AskService
     chat/                 GET and POST /chat, ChatService, and the rechecker for messages the AI could not read in time
+    admin/                the admin overview, the admin chat list and removing a message; all behind requireAdmin
   scripts/seed-admin.ts   creates or resets the admin
 
 apps/worker/src/
@@ -94,12 +95,16 @@ apps/web/src/
       ConnectionBanner.tsx  reconnecting and offline lines
       Announcer.tsx       the one screen reader status line
     auth/
+      AccountMenu.tsx     the fan's name, log out, and for an admin the link between the match and the admin page
       AuthProvider.tsx    the logged-in fan and token, kept in localStorage
       AuthForm.tsx        log in or sign up
       useSignOutOn401.ts  signs out when the API no longer accepts the token
     ask/
       AskPanel.tsx        a question box, suggested questions, and answers stamped with their over
       api.ts              the ask mutation
+    admin/
+      AdminScreen.tsx     /admin: is the match running, AI use against the daily caps, accounts, and the chat to moderate; a login form for visitors and a plain refusal for fans
+      api.ts              the overview and chat queries, and the retract and simulate mutations
     chat/
       ChatPanel.tsx       the messages, following new ones while at the bottom, and a box to post; a blocked message stays in the box to rephrase
       api.ts              the chat query, the send mutation, and adding or removing a message in the cache once
@@ -110,6 +115,8 @@ apps/web/src/
       api.ts              queries and the predict mutation; a 401 signs out
   shared/
     api/http.ts           getJson, sendJson and ApiError: one way to call the API
+    api/backend.ts        where the API is: this origin, or VITE_API_URL when the app is hosted elsewhere
+    routing/              usePath, navigate and Link: two pages, so pushState instead of a router library
     realtime/feed-connection.ts  the socket: order, gaps, resets, reconnects
     ui/                   Skeleton, ErrorState, accessible tabs and useMediaQuery
   styles/index.css        Tailwind

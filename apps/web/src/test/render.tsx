@@ -16,8 +16,8 @@ export function renderWithProviders(ui: ReactElement) {
 }
 
 /** Signs a fan in before render, the way a returning visitor arrives. */
-export function signedIn(name = 'Asha', id = 'u1') {
-  const session = { token: `token-${id}`, user: { id, email: `${id}@example.com`, name, role: 'fan' } };
+export function signedIn(name = 'Asha', id = 'u1', role: 'fan' | 'admin' = 'fan') {
+  const session = { token: `token-${id}`, user: { id, email: `${id}@example.com`, name, role } };
   localStorage.setItem('krikbuzz.auth', JSON.stringify(session));
   return session;
 }
