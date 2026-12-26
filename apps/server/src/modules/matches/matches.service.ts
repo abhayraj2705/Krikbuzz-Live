@@ -1,4 +1,4 @@
-import type { BallMessage, MatchListItem } from '@krikbuzz/contracts';
+import type { BallMessage, MatchListItem, ScorecardReply } from '@krikbuzz/contracts';
 import { matchSummary, scorecard } from '@krikbuzz/cricket';
 import { BALL_PROJECTION, type Ball, collections } from '@krikbuzz/store';
 import type { Db } from 'mongodb';
@@ -53,7 +53,7 @@ export function createMatchService(db: Db) {
       return { balls: found, oldestSeq, ...(truncated ? { truncated } : {}) };
     },
 
-    async scorecard(id: string) {
+    async scorecard(id: string): Promise<ScorecardReply> {
       const match = await liveMatch(id);
       return { matchId: match._id, lastSeq: match.lastSeq, ...scorecard(match.state) };
     },

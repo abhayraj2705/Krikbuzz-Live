@@ -146,5 +146,58 @@ export interface BallsReply {
   oldestSeq: number;
   truncated?: true;
 }
+// ---- The scorecard: every innings in full, and who is at the crease.
+
+export interface ScorecardBatter {
+  id: string;
+  name: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number;
+  /** Null while not out. */
+  dismissal: { kind: WicketKind; bowlerName: string | null } | null;
+}
+
+export interface ScorecardBowler {
+  id: string;
+  name: string;
+  /** Such as "3.2". */
+  overs: string;
+  maidens: number;
+  runs: number;
+  wickets: number;
+  economy: number;
+  wides: number;
+  noballs: number;
+}
+
+export interface ScorecardInnings {
+  number: number;
+  battingTeam: { id: string; name: string };
+  bowlingTeamId: string;
+  score: Score;
+  extras: { wide: number; noball: number; bye: number; legbye: number; total: number };
+  fours: number;
+  sixes: number;
+  batting: ScorecardBatter[];
+  yetToBat: { id: string; name: string }[];
+  bowling: ScorecardBowler[];
+  fallOfWickets: { wicket: number; runs: number; playerId: string; overs: string; name: string }[];
+}
+
+export interface ScorecardReply {
+  matchId: string;
+  /** The card is true as of this ball. */
+  lastSeq: number;
+  loop: number;
+  complete: boolean;
+  result: { winnerTeamId: string | null; text: string } | null;
+  teams: { id: string; name: string; shortName: string; players: { id: string; name: string }[]; bowlerIds: string[] }[];
+  current: { innings: number; strikerId: string; nonStrikerId: string; bowlerId: string | null };
+  innings: ScorecardInnings[];
+}
+
 export * from './predictions.ts';
 export * from './ask.ts';
