@@ -14,12 +14,24 @@ const Env = z.object({
   ASK_DAILY_CAP: z.coerce.number().int().min(0).default(ASK_DAILY_CAP),
   /** Chat moderation's AI calls per UTC day, across all fans. Past it, only the word lists run. */
   MODERATION_DAILY_CAP: z.coerce.number().int().min(0).default(MODERATION_DAILY_CAP),
+  /** Web origins allowed to call the API from a browser, comma separated, such as https://app.example.com. */
+  CORS_ORIGINS: z
+    .string()
+    .default('')
+    .transform((s) => s.split(',').map((o) => o.trim()).filter(Boolean))
+    .pipe(
+      z.array(
+        z.string().refine((o) => URL.canParse(o) && new URL(o).origin === o, {
+          message: 'each origin is a scheme and host only, such as https://app.example.com, with no path or trailing slash',
+        }),
+      ),
+    ),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = Env.safeParse(env);
   if (!parsed.success) throw new Error(`Bad environment:\n${z.prettifyError(parsed.error)}`);
-  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW, ASK_DAILY_CAP: askDailyCap, MODERATION_DAILY_CAP: moderationDailyCap } =
+  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW, ASK_DAILY_CAP: askDailyCap, MODERATION_DAILY_CAP: moderationDailyCap, CORS_ORIGINS } =
     parsed.data;
   return {
     port: PORT,
@@ -32,5 +44,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     llm: llmConfigFromEnv(env),
     askDailyCap,
     moderationDailyCap,
+    corsOrigins: CORS_ORIGINS,
   };
 }

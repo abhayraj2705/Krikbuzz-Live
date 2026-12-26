@@ -1,4 +1,5 @@
 import type { ErrorReply } from '@krikbuzz/contracts';
+import { apiUrl } from './backend.ts';
 
 /** Every failed request becomes one of these: the API's own code, HTTP_<status>, or NETWORK (status 0). */
 export class ApiError extends Error {
@@ -22,11 +23,11 @@ async function readError(res: Response): Promise<ApiError> {
   }
 }
 
-/** Fetches JSON from our own API. Paths are relative, because the app and API share one origin. */
+/** Fetches JSON from our API. Paths are like /api/matches; apiUrl adds the API's origin when it has its own. */
 export async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { ...init, headers: { accept: 'application/json', ...init?.headers } });
+    res = await fetch(apiUrl(path), { ...init, headers: { accept: 'application/json', ...init?.headers } });
   } catch {
     throw new ApiError(0, 'NETWORK', 'You seem to be offline.');
   }

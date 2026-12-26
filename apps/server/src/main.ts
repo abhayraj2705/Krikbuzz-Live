@@ -24,8 +24,10 @@ const app = createApp({
   askDailyCap: config.askDailyCap,
   moderator,
   broadcast,
+  corsOrigins: config.corsOrigins,
   log,
 });
+if (config.corsOrigins.length > 0) console.log(`Browsers may call the API from ${config.corsOrigins.join(', ')}`);
 console.log(
   config.llm
     ? `Ask and chat moderation use ${config.llm.provider} (${config.llm.model})`

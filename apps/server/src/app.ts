@@ -2,6 +2,7 @@ import { createAsker, createModerator, type LlmClient, type Moderator } from '@k
 import express from 'express';
 import type { Db } from 'mongodb';
 import { createAuthGuards } from './middleware/auth.ts';
+import { cors } from './middleware/cors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { askRoutes } from './modules/ask/ask.routes.ts';
 import { createAskService } from './modules/ask/ask.service.ts';
@@ -33,6 +34,8 @@ export interface AppDeps {
   moderator?: Moderator;
   /** Sends a message to a match's connected fans. Defaults to nobody, for tests that only use HTTP. */
   broadcast?: Broadcast;
+  /** Web origins allowed to call the API from a browser. None by default: the app is served on the API's origin. */
+  corsOrigins?: readonly string[];
   log?: (message: string) => void;
 }
 
@@ -46,6 +49,7 @@ export function createApp({
   askDailyCap,
   moderator = createModerator({ llm, now, log: (m) => log(m) }),
   broadcast = () => {},
+  corsOrigins = [],
   log = () => {},
 }: AppDeps) {
   const users = createUserRepository(db);
@@ -54,6 +58,7 @@ export function createApp({
 
   const app = express();
   app.disable('x-powered-by');
+  app.use(cors(corsOrigins));
   app.use(express.json({ limit: '10kb' }));
 
   app.use('/api/health', healthRoutes());

@@ -1,12 +1,12 @@
 import { useEffect, useEffectEvent, useReducer } from 'react';
+import { socketUrl as wsUrl } from '../../shared/api/backend.ts';
 import { FeedConnection, type FeedListener } from '../../shared/realtime/feed-connection.ts';
 import { emptyFeed, feedReducer } from './feed-state.ts';
 
 function socketUrl(matchId: string, since: number | null): string {
-  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
   const query = new URLSearchParams({ matchId });
   if (since !== null) query.set('since', String(since));
-  return `${scheme}://${location.host}/ws?${query}`;
+  return wsUrl(`/ws?${query}`);
 }
 
 /**

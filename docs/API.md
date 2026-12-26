@@ -28,6 +28,8 @@ Every error looks like this:
 
 Bodies over 10 KB get 413 `BODY_TOO_LARGE`.
 
+Browsers may call the API from the origins in `CORS_ORIGINS` only. Requests may send `Authorization` and `Content-Type`; no cookies are used.
+
 ## Matches
 
 Each entry in `matches` has `id`, `name`, `status`, `teams`, `lastSeq`, `loop`, `innings`, `battingTeamId`, `score`, `nextOver`, `complete` and `result`.

@@ -66,6 +66,13 @@ On a Linux server with Docker, and a domain pointing at it with ports 80 and 443
 
 MongoDB has no public port.
 
+### Web app on another host, such as Vercel
+
+The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_API_URL`.
+
+1. On Vercel, set the project's root directory to `apps/web`, and add the environment variable `VITE_API_URL` with the API's address, such as `https://api.example.com`, with no trailing slash. Redeploy, since it is read at build time.
+2. On the server, put the app's origin in `CORS_ORIGINS` in `infra/.env`, such as `https://your-app.vercel.app`, and restart the server. Other origins get no CORS headers. The WebSocket needs no setting.
+
 ## Assumptions
 
 - The demo match loops forever: 20 overs a side, a ball every 2.5 s (`TICK_MS`), about 10 minutes a match.

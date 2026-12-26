@@ -14,6 +14,7 @@ it('fills in defaults', () => {
     llm: null,
     askDailyCap: 20_000,
     moderationDailyCap: 20_000,
+    corsOrigins: [],
   });
 });
 
@@ -30,6 +31,16 @@ it('reads the daily cap on Ask model calls', () => {
 it('reads the daily cap on moderation calls', () => {
   expect(loadConfig({ ...valid, MODERATION_DAILY_CAP: '0' }).moderationDailyCap).toBe(0);
   expect(() => loadConfig({ ...valid, MODERATION_DAILY_CAP: 'lots' })).toThrow(/MODERATION_DAILY_CAP/);
+});
+
+it('reads the allowed web origins, and refuses anything that is not a bare origin', () => {
+  expect(loadConfig({ ...valid, CORS_ORIGINS: 'https://a.vercel.app, http://localhost:5173' }).corsOrigins).toEqual([
+    'https://a.vercel.app',
+    'http://localhost:5173',
+  ]);
+  for (const bad of ['https://a.vercel.app/', 'a.vercel.app', 'https://a.vercel.app/path', '*']) {
+    expect(() => loadConfig({ ...valid, CORS_ORIGINS: bad })).toThrow(/CORS_ORIGINS/);
+  }
 });
 
 it('reads the prediction window', () => {
