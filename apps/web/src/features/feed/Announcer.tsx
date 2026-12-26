@@ -30,12 +30,12 @@ export function Announcer({ ball }: { ball: BallMessage | null }) {
 
   return (
     <>
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-300">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
         <input
           type="checkbox"
           checked={everyBall}
           onChange={(e) => toggle(e.target.checked)}
-          className="size-5 accent-sky-500"
+          className="size-5 accent-board"
         />
         Announce every ball
       </label>

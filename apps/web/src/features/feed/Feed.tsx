@@ -2,21 +2,23 @@ import type { BallMessage } from '@krikbuzz/contracts';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { FeedStatus } from '../../shared/realtime/feed-connection.ts';
 import { Skeleton } from '../../shared/ui/Skeleton.tsx';
-import { BallBadge } from './BallBadge.tsx';
+import { BallBadge, kindOf } from './BallBadge.tsx';
 
 /** Within this many pixels of the bottom counts as "at the bottom". */
 const BOTTOM_SLACK_PX = 48;
 
 function BallRow({ ball }: { ball: BallMessage }) {
+  const kind = kindOf(ball);
+  const notable = kind === 'wicket' || kind === 'six' || kind === 'four';
   return (
-    <li className="flex flex-col gap-2 border-b border-slate-800 py-3">
-      <div className="flex items-start gap-3">
-        <span className="w-10 shrink-0 pt-0.5 text-sm text-slate-400 tabular-nums">{ball.overText}</span>
+    <li className="flex flex-col">
+      <div className={`flex items-start gap-3 border-l-4 py-3 pr-1 pl-3 ${kind === 'wicket' ? 'border-leather' : 'border-transparent'}`}>
+        <span className="w-10 shrink-0 pt-1 font-board text-lg leading-none text-muted">{ball.overText}</span>
         <BallBadge ball={ball} />
-        <p className="text-slate-100">
+        <p className={`max-w-[65ch] pt-0.5 ${notable ? 'font-semibold' : ''}`}>
           {ball.commentary}
           {ball.commentarySource === 'live' && (
-            <span className="ml-2 rounded bg-slate-800 px-1.5 py-0.5 align-middle text-xs text-slate-300" title="Written live by AI">
+            <span className="ml-2 text-xs font-normal text-muted" title="Written live by AI">
               <span aria-hidden="true">AI</span>
               <span className="sr-only">(AI commentary)</span>
             </span>
@@ -24,8 +26,8 @@ function BallRow({ ball }: { ball: BallMessage }) {
         </p>
       </div>
       {ball.overComplete && (
-        <p className="rounded bg-slate-800 px-3 py-1.5 text-sm text-slate-300 tabular-nums">
-          {`End of over ${ball.over} · ${ball.overRuns} ${ball.overRuns === 1 ? 'run' : 'runs'} · ${ball.score.runs}/${ball.score.wickets}`}
+        <p className="mt-1 mb-2 border-t border-rule pt-2 pl-4 text-sm text-muted tabular-nums">
+          {`End of over ${ball.over}: ${ball.overRuns} ${ball.overRuns === 1 ? 'run' : 'runs'}, ${ball.score.runs}/${ball.score.wickets}`}
         </p>
       )}
     </li>
@@ -80,8 +82,8 @@ export function Feed({ balls, status, active = true }: FeedProps) {
       <div role="status" aria-label="Loading the feed" className="flex flex-col gap-4 p-4">
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex gap-3">
-            <Skeleton className="h-7 w-10" />
-            <Skeleton className="h-7 w-7 rounded-full" />
+            <Skeleton className="h-6 w-10" />
+            <Skeleton className="size-8" />
             <Skeleton className="h-7 flex-1" />
           </div>
         ))}
@@ -97,10 +99,11 @@ export function Feed({ balls, status, active = true }: FeedProps) {
         // Scrollable, so keyboard users must be able to reach it.
         tabIndex={0}
         onScroll={onScroll}
-        className="min-h-0 flex-1 overflow-y-auto px-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400"
+        // Relative, so the sr-only labels inside are clipped by this box and cannot stretch the page.
+        className="relative min-h-0 flex-1 overflow-y-auto pb-4 focus-visible:-outline-offset-2"
       >
         {balls.length === 0 ? (
-          <p className="py-6 text-slate-300">Each ball appears here as it is bowled, with a line of commentary.</p>
+          <p className="px-4 py-6 text-muted">Each ball appears here as it is bowled, with a line of commentary.</p>
         ) : (
           <ol>
             {balls.map((ball) => (
@@ -113,7 +116,7 @@ export function Feed({ balls, status, active = true }: FeedProps) {
         <button
           type="button"
           onClick={jumpToNewest}
-          className="absolute bottom-4 left-1/2 min-h-11 -translate-x-1/2 rounded-full bg-sky-500 px-5 font-semibold text-slate-950 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+          className="absolute bottom-4 left-1/2 min-h-11 -translate-x-1/2 rounded-sm bg-ink px-5 font-semibold text-page"
         >
           {unseen === 1 ? '1 new ball' : `${unseen} new balls`}
         </button>

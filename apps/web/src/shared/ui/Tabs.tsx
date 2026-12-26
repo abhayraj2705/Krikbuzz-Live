@@ -38,7 +38,7 @@ export function TabList({ label, tabs, selected, onSelect, idPrefix, className =
   };
 
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={`flex border-b border-slate-800 ${className}`}>
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={`flex border-b border-rule ${className}`}>
       {tabs.map((tab, i) => {
         const active = tab.id === selected;
         return (
@@ -54,8 +54,8 @@ export function TabList({ label, tabs, selected, onSelect, idPrefix, className =
             aria-controls={panelId(idPrefix, tab.id)}
             tabIndex={active ? 0 : -1}
             onClick={() => onSelect(tab.id)}
-            className={`min-h-11 flex-1 border-b-2 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400 ${
-              active ? 'border-sky-400 text-sky-200' : 'border-transparent text-slate-400 hover:text-slate-200'
+            className={`-mb-px min-h-11 flex-1 border-b-2 px-3 text-sm font-semibold focus-visible:-outline-offset-2 ${
+              active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
             }`}
           >
             {tab.label}

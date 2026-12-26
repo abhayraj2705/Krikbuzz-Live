@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { renderWithProviders, urlOf } from '../../test/render.tsx';
 import { makeBall } from '../feed/test-balls.ts';
 import { MatchScreen, OPENING_BALLS } from './MatchScreen.tsx';
+import { makeScorecard } from './test-scorecard.ts';
 
 /** Stands in for the browser WebSocket. Each instance is kept so the test can play the server. */
 class FakeWebSocket {
@@ -79,7 +80,12 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeWebSocket);
   localStorage.clear();
   fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-    const body = urlOf(url).includes('/leaderboard') ? { loop: 3, leaderboard: [], me: null } : { matches: [demo] };
+    const path = urlOf(url);
+    const body = path.includes('/leaderboard')
+      ? { loop: 3, leaderboard: [], me: null }
+      : path.includes('/scorecard')
+        ? makeScorecard({ current: { innings: 1, strikerId: 'p1', nonStrikerId: 'p2', bowlerId: 'q6' } })
+        : { matches: [demo] };
     return Promise.resolve(new Response(JSON.stringify(body)));
   });
 });
@@ -109,6 +115,27 @@ describe('MatchScreen', () => {
     expect(await screen.findByText('102/2')).toBeInTheDocument();
     expect(screen.getByText('Ball 121')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: /this over/i })).toHaveTextContent('40');
+  });
+
+  it('celebrates a six that arrives live, but not a six in the replay on connecting', async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const scene = () => document.querySelector('[data-moment]')?.getAttribute('data-moment') ?? null;
+    renderScreen();
+    await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));
+    server.open();
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'reset', reason: 'ahead', head: 120 }) }));
+    // A replay burst: both balls within the same moment.
+    server.send(ball(121));
+    server.send(ball(122, { batRuns: 6, runs: 6 }));
+    expect(await screen.findByText('Ball 122')).toBeInTheDocument();
+    expect(scene()).toBeNull();
+
+    // The next ball, bowled 2.5 s later.
+    now += 2500;
+    server.send(ball(123, { batRuns: 6, runs: 6, strikerName: 'V. Menon', bowlerName: 'K. Iqbal' }));
+    await waitFor(() => expect(scene()).toBe('six'));
+    expect(screen.getByText('V. Menon hits K. Iqbal over the rope')).toBeInTheDocument();
   });
 
   it('shows a reconnecting banner but keeps the last score when the socket drops', async () => {

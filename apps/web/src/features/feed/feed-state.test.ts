@@ -13,6 +13,17 @@ describe('feedReducer', () => {
     expect(state.lastBallAt).toBe(1000);
   });
 
+  it('marks a ball that comes on its own as fresh, but not the balls of a catch-up burst', () => {
+    let state = feedReducer(emptyFeed, { type: 'ball', ball: makeBall({ seq: 1 }), at: 1000 });
+    expect(state.freshSeq).toBeNull(); // the first ball may be the end of a replay
+    state = feedReducer(state, { type: 'ball', ball: makeBall({ seq: 2 }), at: 1005 });
+    expect(state.freshSeq).toBeNull();
+    state = feedReducer(state, { type: 'ball', ball: makeBall({ seq: 3 }), at: 3505 });
+    expect(state.freshSeq).toBe(3);
+    state = feedReducer(state, { type: 'ball', ball: makeBall({ seq: 4 }), at: 3510 });
+    expect(state.freshSeq).toBeNull();
+  });
+
   it('keeps only the current match: a ball from a new loop starts the list again', () => {
     const state = play([makeBall({ seq: 1, loop: 3 }), makeBall({ seq: 2, loop: 4 })]);
     expect(state.balls.map((b) => b.seq)).toEqual([2]);

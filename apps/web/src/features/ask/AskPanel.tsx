@@ -26,19 +26,19 @@ function ExchangeItem({ exchange }: { exchange: Exchange }) {
   const { question, reply, error } = exchange;
   return (
     <li className="flex flex-col gap-1 py-3">
-      <p className="text-sm font-medium text-slate-300">{question}</p>
+      <p className="text-sm text-muted">{question}</p>
       {reply && (
         <>
-          <p className={reply.refused ? 'text-slate-400' : 'text-slate-100'}>{reply.answer}</p>
-          {!reply.refused && <p className="text-xs text-slate-400 tabular-nums">{`As of over ${reply.asOfOver}`}</p>}
+          <p className={`max-w-[65ch] ${reply.refused ? 'text-muted' : ''}`}>{reply.answer}</p>
+          {!reply.refused && <p className="text-xs text-muted tabular-nums">{`As of over ${reply.asOfOver}`}</p>}
         </>
       )}
       {error && (
-        <p role="alert" className="text-rose-300">
+        <p role="alert" className="text-leather">
           {error}
         </p>
       )}
-      {!reply && !error && <p className="text-slate-400">Looking that up…</p>}
+      {!reply && !error && <p className="text-muted">Looking that up…</p>}
     </li>
   );
 }
@@ -63,7 +63,7 @@ export function AskPanel({ matchId, signInHere = true }: { matchId: string; sign
         <h2 id="ask-title" className="text-lg font-semibold">
           Ask about the match
         </h2>
-        <p className="text-sm text-slate-300">Log in to ask about the score, the chase, any player or the last over.</p>
+        <p className="text-sm text-muted">Log in to ask about the score, the chase, any player or the last over.</p>
       </section>
     );
   }
@@ -103,12 +103,12 @@ export function AskPanel({ matchId, signInHere = true }: { matchId: string; sign
           maxLength={MAX_QUESTION_CHARS}
           placeholder="How many does Chennai need?"
           autoComplete="off"
-          className="min-h-11 min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-3 text-slate-100 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-sky-400"
+          className="min-h-11 min-w-0 flex-1 rounded-sm border border-muted/50 bg-white px-3 text-ink placeholder:text-muted focus-visible:border-ink"
         />
         <button
           type="submit"
           disabled={ask.isPending || !question.trim()}
-          className="min-h-11 rounded bg-sky-600 px-4 font-semibold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+          className="min-h-11 rounded-sm bg-board px-4 font-semibold text-chalk hover:bg-board-deep disabled:opacity-50"
         >
           Ask
         </button>
@@ -120,13 +120,13 @@ export function AskPanel({ matchId, signInHere = true }: { matchId: string; sign
             type="button"
             onClick={() => send(s)}
             disabled={ask.isPending}
-            className="min-h-11 rounded-full border border-slate-700 px-3 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-sky-400"
+            className="min-h-11 rounded-sm border border-rule bg-white px-3 text-sm text-ink hover:border-ink disabled:opacity-50"
           >
             {s}
           </button>
         ))}
       </div>
-      <ul aria-label="Answers" aria-live="polite" className="flex flex-col divide-y divide-slate-800">
+      <ul aria-label="Answers" aria-live="polite" className="flex flex-col divide-y divide-rule">
         {history.map((e) => (
           <ExchangeItem key={e.id} exchange={e} />
         ))}

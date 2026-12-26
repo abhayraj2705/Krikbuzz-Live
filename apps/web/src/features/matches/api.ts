@@ -1,4 +1,4 @@
-import type { MatchesReply } from '@krikbuzz/contracts';
+import type { MatchesReply, ScorecardReply } from '@krikbuzz/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { getJson } from '../../shared/api/http.ts';
 
@@ -14,5 +14,20 @@ export function useMatch(matchId: string) {
     queryFn: fetchMatches,
     refetchInterval: 30_000,
     select: (reply) => reply.matches.find((m) => m.id === matchId) ?? null,
+  });
+}
+
+export const SCORECARD_KEY = 'scorecard';
+
+/**
+ * The full card: both innings, the batters at the crease and the bowler. Live balls keep it current in
+ * between (see liveCrease), and it is fetched again after a wicket, an over or an innings, so this too only
+ * polls as a safety net.
+ */
+export function useScorecard(matchId: string) {
+  return useQuery({
+    queryKey: [SCORECARD_KEY, matchId],
+    queryFn: () => getJson<ScorecardReply>(`/api/matches/${matchId}/scorecard`),
+    refetchInterval: 30_000,
   });
 }

@@ -5,12 +5,12 @@ interface ErrorStateProps {
 
 export function ErrorState({ message, onRetry }: ErrorStateProps) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg bg-red-950/40 p-4 text-red-100">
+    <div role="alert" className="flex flex-col items-start gap-3 border-l-4 border-leather bg-white p-4 text-ink">
       <p>{message}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="min-h-11 rounded-md bg-red-100 px-4 font-medium text-red-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-100"
+        className="min-h-11 rounded-sm border border-ink px-4 font-medium text-ink hover:bg-ink hover:text-page"
       >
         Try again
       </button>

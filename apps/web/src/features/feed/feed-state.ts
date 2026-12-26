@@ -3,6 +3,11 @@ import type { FeedStatus } from '../../shared/realtime/feed-connection.ts';
 
 /** A whole match is at most about 270 balls, extras included. */
 export const MAX_BALLS = 300;
+/**
+ * Balls are bowled 2.5 s apart; a replay after connecting or reconnecting delivers many within milliseconds.
+ * A ball that comes at least this long after the one before is live, and may be celebrated.
+ */
+export const FRESH_GAP_MS = 1000;
 
 export interface FeedState {
   /** The current match only, oldest first. */
@@ -10,6 +15,8 @@ export interface FeedState {
   status: FeedStatus;
   /** When the newest ball arrived, in ms since the epoch. */
   lastBallAt: number | null;
+  /** The newest ball, if it arrived live on its own rather than in a catch-up burst. Only it is celebrated. */
+  freshSeq: number | null;
 }
 
 export type FeedAction =
@@ -18,7 +25,7 @@ export type FeedAction =
   | { type: 'status'; status: FeedStatus }
   | { type: 'commentary'; ballSeq: number; text: string };
 
-export const emptyFeed: FeedState = { balls: [], status: 'connecting', lastBallAt: null };
+export const emptyFeed: FeedState = { balls: [], status: 'connecting', lastBallAt: null, freshSeq: null };
 
 export function feedReducer(state: FeedState, action: FeedAction): FeedState {
   switch (action.type) {
@@ -27,7 +34,8 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
       const loop = state.balls.at(-1)?.loop ?? ball.loop;
       if (ball.loop < loop) return state; // replay from a match that has ended
       const balls = ball.loop > loop ? [ball] : [...state.balls, ball].slice(-MAX_BALLS);
-      return { ...state, balls, lastBallAt: at };
+      const fresh = state.lastBallAt !== null && at - state.lastBallAt >= FRESH_GAP_MS;
+      return { ...state, balls, lastBallAt: at, freshSeq: fresh ? ball.seq : null };
     }
     case 'reset':
       // "ahead" means the server's seqs restarted below ours: what we hold no longer lines up.

@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { panelId, TabList, tabId } from '../../shared/ui/Tabs.tsx';
 import { useMediaQuery } from '../../shared/ui/useMediaQuery.ts';
 import { AskPanel } from '../ask/AskPanel.tsx';
+import { momentOf } from '../celebrations/moments.ts';
 import { useAuth } from '../auth/auth-context.ts';
 import { Announcer } from '../feed/Announcer.tsx';
 import { ConnectionBanner } from '../feed/ConnectionBanner.tsx';
@@ -12,8 +13,11 @@ import { useLiveFeed } from '../feed/useLiveFeed.ts';
 import { LEADERBOARD_KEY, PREDICTIONS_KEY } from '../predictions/api.ts';
 import { Leaderboard } from '../predictions/Leaderboard.tsx';
 import { PredictPanel } from '../predictions/PredictPanel.tsx';
-import { useMatch } from './api.ts';
+import { SCORECARD_KEY, useMatch, useScorecard } from './api.ts';
 import { Scoreboard } from './Scoreboard.tsx';
+
+// The scenes and confetti load in the background, off the first paint: nothing needs them until a boundary.
+const Celebration = lazy(() => import('../celebrations/Celebration.tsx').then((m) => ({ default: m.Celebration })));
 
 /** How many recent balls the feed opens with. */
 export const OPENING_BALLS = 24;
@@ -35,7 +39,7 @@ function Panel({ id, selected, className, children }: { id: string; selected: st
       id={panelId(PREFIX, id)}
       role="tabpanel"
       aria-labelledby={tabId(PREFIX, id)}
-      className={`${id === selected ? 'flex' : 'hidden'} min-h-0 flex-col lg:flex ${className}`}
+      className={`${id === selected ? 'flex' : 'hidden'} relative min-h-0 flex-col lg:flex ${className}`}
     >
       {children}
     </div>
@@ -46,13 +50,9 @@ function Account() {
   const { user, signOut } = useAuth();
   if (!user) return null;
   return (
-    <div className="flex items-center gap-2 text-sm text-slate-300">
-      <span className="max-w-32 truncate">{user.name}</span>
-      <button
-        type="button"
-        onClick={signOut}
-        className="min-h-11 px-2 text-sky-300 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-sky-400"
-      >
+    <div className="flex items-center gap-3 text-sm">
+      <span className="hidden max-w-40 truncate text-muted sm:inline">{user.name}</span>
+      <button type="button" onClick={signOut} className="min-h-11 px-1 text-ink underline underline-offset-2">
         Log out
       </button>
     </div>
@@ -73,6 +73,18 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
   const since = match === undefined ? undefined : match === null ? null : Math.max(0, match.lastSeq - OPENING_BALLS);
   const feed = useLiveFeed(matchId, since);
   const latest = feed.balls.at(-1) ?? null;
+  const { data: card } = useScorecard(matchId);
+  const boardRef = useRef<HTMLDivElement>(null);
+
+  // Only a ball that arrived live is celebrated, never one replayed on connecting.
+  const fresh = latest && latest.seq === feed.freshSeq ? latest : null;
+  const moment = useMemo(() => {
+    if (!fresh || !match) return null;
+    const names = new Map(card?.teams.flatMap((t) => t.players.map((p) => [p.id, p.name] as const)) ?? []);
+    const battingTeamId = fresh.loop === match.loop && fresh.innings === match.innings ? match.battingTeamId : null;
+    return momentOf(fresh, { battingTeamId, teams: match.teams, nameOf: (id) => names.get(id) });
+  }, [fresh, match, card]);
+  const resultText = match?.complete && latest && match.loop === latest.loop ? (match.result?.text ?? null) : null;
 
   // A new innings or match changes the batting side and the result, which only the match reply has.
   const needsFreshMatch =
@@ -80,6 +92,13 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
   useEffect(() => {
     if (needsFreshMatch) void queryClient.invalidateQueries({ queryKey: ['matches'] });
   }, [needsFreshMatch, latest?.seq, queryClient]);
+
+  // The card is fetched again when a batter or bowler changes: after a wicket, an over or an innings.
+  // In between, the scoreboard adds live balls to it.
+  const lastChange = feed.balls.findLast((b) => b.wicket || b.overComplete || b.inningsComplete)?.seq;
+  useEffect(() => {
+    if (lastChange !== undefined) void queryClient.invalidateQueries({ queryKey: [SCORECARD_KEY, matchId] });
+  }, [lastChange, matchId, queryClient]);
 
   // Keyed on the over's last ball, not the newest ball, so the next ball does not cancel the timer.
   const lastOverEnd = feed.balls.findLast((b) => b.overComplete)?.seq;
@@ -94,31 +113,38 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
 
   return (
     <div className="mx-auto flex h-dvh max-w-6xl flex-col">
-      <header className="flex min-h-14 items-center justify-between gap-4 px-4">
-        <h1 className="text-xl font-bold">Krikbuzz Live</h1>
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-4 px-4">
+        <h1 className="font-board text-2xl font-bold tracking-tight">Krikbuzz</h1>
         <Account />
       </header>
       <ConnectionBanner status={feed.status} lastBallAt={feed.lastBallAt} />
-      <div className="shrink-0 border-b border-slate-800">
-        <Scoreboard matchId={matchId} latest={latest} thisOver={currentOver(feed.balls)} />
-      </div>
-      <TabList label="Match" tabs={TABS} selected={tab} onSelect={setTab} idPrefix={PREFIX} className="lg:hidden" />
-
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[1fr_24rem]">
-        <Panel id="feed" selected={tab} className="flex-1">
-          <div className="flex justify-end px-4">
-            <Announcer ball={latest} />
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:gap-8 lg:px-4 lg:pb-4">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="shrink-0 px-3 pb-3 sm:px-4 lg:px-0">
+            <div ref={boardRef} className="relative overflow-hidden rounded-md bg-board text-chalk">
+              <Scoreboard matchId={matchId} latest={latest} thisOver={currentOver(feed.balls)} balls={feed.balls} />
+              <Suspense fallback={null}>
+                <Celebration moment={moment} resultText={resultText} anchor={boardRef} />
+              </Suspense>
+            </div>
           </div>
-          <Feed balls={feed.balls} status={feed.status} active={wide || tab === 'feed'} />
-        </Panel>
-        <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:gap-6 lg:overflow-y-auto lg:border-l lg:border-slate-800 lg:p-4">
-          <Panel id="predict" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:p-0">
+          <TabList label="Match" tabs={TABS} selected={tab} onSelect={setTab} idPrefix={PREFIX} className="lg:hidden" />
+          <Panel id="feed" selected={tab} className="flex-1">
+            <div className="flex items-center justify-between gap-2 px-4">
+              <h2 className="hidden font-semibold lg:block">Ball by ball</h2>
+              <Announcer ball={latest} />
+            </div>
+            <Feed balls={feed.balls} status={feed.status} active={wide || tab === 'feed'} />
+          </Panel>
+        </div>
+        <div className="contents lg:relative lg:flex lg:min-h-0 lg:flex-col lg:divide-y lg:divide-rule lg:overflow-y-auto">
+          <Panel id="predict" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:px-0 lg:pt-0 lg:pb-6">
             <PredictPanel matchId={matchId} match={match} latest={latest} />
           </Panel>
-          <Panel id="ask" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:p-0">
+          <Panel id="ask" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:px-0 lg:py-6">
             <AskPanel matchId={matchId} signInHere={!wide && tab === 'ask'} />
           </Panel>
-          <Panel id="leaderboard" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:p-0">
+          <Panel id="leaderboard" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:px-0 lg:py-6">
             <Leaderboard matchId={matchId} currentLoop={match?.loop} />
           </Panel>
         </div>

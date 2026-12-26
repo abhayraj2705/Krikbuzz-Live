@@ -1,9 +1,63 @@
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/barlow-condensed/500.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
 @import 'tailwindcss';
 
+/*
+ * The ground's scoreboard, not a dashboard: a light pavilion page, one green board with chalk figures on it,
+ * red only for wickets and the live dot, gold only for boundaries.
+ */
+@theme {
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  /* Scores and team names, like the painted figures on a ground's board. */
+  --font-board: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+
+  --color-page: #eef0ec;
+  --color-ink: #14201a;
+  --color-muted: #56625b;
+  --color-rule: #d3d8d0;
+  --color-board: #1c3a2b;
+  --color-board-deep: #142c20;
+  --color-chalk: #f3f1e7;
+  --color-chalk-dim: #a9b8ad;
+  --color-leather: #b3261e;
+  --color-boundary: #c99700;
+}
+
 html {
-  color-scheme: dark;
+  color-scheme: light;
+  /* Inherited by every scrolling box, so no white scrollbar track sits on the page colour. */
+  scrollbar-color: var(--color-rule) transparent;
 }
 
 body {
-  @apply bg-slate-900 text-slate-50 antialiased;
+  @apply bg-page font-sans text-ink antialiased;
+}
+
+/* Figures line up in columns everywhere, as on a scorecard. */
+.tabular-nums,
+.font-board {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@keyframes live-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.live-dot {
+  animation: live-blink 1.4s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
 }

@@ -56,7 +56,7 @@ describe('Feed', () => {
       score: { runs: 9, wickets: 1, legalBalls: 6, overs: '1.0', runRate: 9, target: null },
     });
     render(<Feed balls={[end]} status="live" />);
-    expect(screen.getByText('End of over 1 · 9 runs · 9/1')).toBeInTheDocument();
+    expect(screen.getByText('End of over 1: 9 runs, 9/1')).toBeInTheDocument();
   });
 
   it('is not a live region, so screen readers are not flooded', () => {

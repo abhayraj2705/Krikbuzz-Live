@@ -5,13 +5,13 @@ import { useLeaderboard } from './api.ts';
 
 function Row({ entry, isMe }: { entry: LeaderboardEntry; isMe: boolean }) {
   return (
-    <tr aria-current={isMe ? 'true' : undefined} className={isMe ? 'bg-sky-950 text-sky-100' : 'border-t border-slate-800'}>
-      <td className="w-12 py-2 pl-2 text-slate-400 tabular-nums">{entry.rank}</td>
+    <tr aria-current={isMe ? 'true' : undefined} className={`border-t border-rule ${isMe ? 'bg-white font-semibold' : ''}`}>
+      <td className="w-12 py-2 pl-2 font-board text-lg text-muted">{entry.rank}</td>
       <td className="py-2">
         {entry.name}
-        {isMe && <span className="ml-1 text-sm text-sky-300">(you)</span>}
+        {isMe && <span className="ml-1 text-sm font-normal text-muted">(you)</span>}
       </td>
-      <td className="py-2 pr-2 text-right font-semibold tabular-nums">{entry.points}</td>
+      <td className="py-2 pr-2 text-right font-board text-xl font-semibold">{entry.points}</td>
     </tr>
   );
 }
@@ -41,13 +41,13 @@ export function Leaderboard({ matchId, currentLoop }: { matchId: string; current
         Leaderboard
       </h2>
       {lastMatch && (
-        <p className="text-sm text-slate-300">From the last match, until this one's first over is scored.</p>
+        <p className="text-sm text-muted">From the last match, until this one's first over is scored.</p>
       )}
       {leaderboard.length === 0 ? (
-        <p className="text-slate-300">No one is on the board yet. Predict the next over to get on the board.</p>
+        <p className="text-muted">No one is on the board yet. Predict the next over to get on the board.</p>
       ) : (
         <table className="w-full text-left">
-          <thead className="text-xs text-slate-400">
+          <thead className="text-xs text-muted">
             <tr>
               <th scope="col" className="py-1 pl-2 font-medium">
                 Rank
