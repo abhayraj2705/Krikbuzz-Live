@@ -59,10 +59,10 @@ await runForever(
     await score();
   },
   {
-  tickMs: config.tickMs,
-  now: Date.now,
-  sleep: (ms) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {}),
-  signal: stop.signal,
+    tickMs: config.tickMs,
+    now: Date.now,
+    sleep: (ms) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {}),
+    signal: stop.signal,
   },
 );
 await publisher?.close();
