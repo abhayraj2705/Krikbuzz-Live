@@ -76,7 +76,9 @@ export function validateLine(raw: string, ball: BallFacts, names: NameLists): Va
   if (WICKET.test(line) !== !!ball.wicket) {
     return { ok: false, reason: ball.wicket ? 'the wicket is not mentioned' : 'a wicket that did not happen' };
   }
-  if (/\bsingle\b/i.test(line) && ball.runs !== 1) return { ok: false, reason: 'a single that did not happen' };
+  // runs counts extras too, so a plain wide has runs 1 but nobody ran. A single is one off the bat, or one bye.
+  const ranOne = ball.batRuns === 1 || ((ball.extraType === 'bye' || ball.extraType === 'legbye') && ball.extras === 1);
+  if (/\bsingle\b/i.test(line) && !ranOne) return { ok: false, reason: 'a single that did not happen' };
   if (/\b(a|another|called|signals?|signalled)\s+wide\b|\bwide ball\b/i.test(line) && ball.extraType !== 'wide') {
     return { ok: false, reason: 'a wide that did not happen' };
   }
@@ -88,7 +90,8 @@ export function validateLine(raw: string, ball: BallFacts, names: NameLists): Va
   const allowed = nameParts(names.involved);
   const others = [...nameParts(names.roster)].filter((p) => p.length > 1 && !allowed.has(p));
   for (const w of ws) if (others.includes(w)) return { ok: false, reason: `the player "${w}" is not in this ball` };
-  for (const token of line.match(/\b[A-Z][a-z'-]+\b/g) ?? []) {
+  // Capitals inside a word count too, so "McCullum" is checked like any other name.
+  for (const token of line.match(/\b[A-Z][A-Za-z'-]*/g) ?? []) {
     const lower = token.toLowerCase().replace(/'s$/, '');
     if (allowed.has(lower) || NOT_NAMES.has(lower)) continue;
     return { ok: false, reason: `the unknown name "${token}"` };
