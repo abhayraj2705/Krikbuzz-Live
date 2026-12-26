@@ -6,6 +6,7 @@ const DAY_MS = 86_400_000;
 export const BALL_TTL_MS = 14 * DAY_MS;
 export const OVER_TTL_MS = 7 * DAY_MS;
 export const PREDICTION_TTL_MS = 7 * DAY_MS;
+export const MESSAGE_TTL_MS = DAY_MS;
 /** Loops kept in the replay window: the current one and the two before it. */
 export const RETAIN_LOOPS = 3;
 
@@ -78,18 +79,36 @@ export interface PredictionDoc extends OverKey {
   expiresAt: Date;
 }
 
+/** A chat message. Posted visible; retracted if a later check flags it. */
+export interface MessageDoc {
+  _id: ObjectId;
+  matchId: string;
+  userId: ObjectId;
+  /** The fan's name when they sent it. */
+  name: string;
+  text: string;
+  status: 'visible' | 'retracted';
+  /** Set while the AI still has to read it, because it could not in time. Removed once read. */
+  check?: 'pending';
+  /** Rechecks that got no answer. */
+  checkAttempts?: number;
+  createdAt: Date;
+  expiresAt: Date;
+}
+
 export const collections = (db: Db) => ({
   matches: db.collection<MatchDoc>('matches'),
   balls: db.collection<BallDoc>('balls'),
   overs: db.collection<OverDoc>('overs'),
   predictions: db.collection<PredictionDoc>('predictions'),
+  messages: db.collection<MessageDoc>('messages'),
 });
 
 /** Fields stored for housekeeping that the API never returns. */
 export const BALL_PROJECTION = { _id: 0, expiresAt: 0 } as const;
 
 export async function ensureIndexes(db: Db): Promise<void> {
-  const { balls, overs, predictions } = collections(db);
+  const { balls, overs, predictions, messages } = collections(db);
   await Promise.all([
     balls.createIndex({ matchId: 1, seq: 1 }, { unique: true }),
     balls.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
@@ -101,6 +120,11 @@ export async function ensureIndexes(db: Db): Promise<void> {
     predictions.createIndex({ matchId: 1, loop: 1, innings: 1, over: 1, userId: 1 }, { unique: true }),
     predictions.createIndex({ matchId: 1, loop: 1, userId: 1 }),
     predictions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    // The newest messages of a match.
+    messages.createIndex({ matchId: 1, _id: -1 }),
+    // Only messages still to recheck have the field, so the index stays tiny.
+    messages.createIndex({ check: 1, _id: 1 }, { sparse: true }),
+    messages.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }
 

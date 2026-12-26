@@ -1,3 +1,4 @@
+import type { ChatEvent, ChatRetractedEvent } from './chat.ts';
 import { z } from 'zod';
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
@@ -139,7 +140,7 @@ export interface CommentaryMessage {
   source: 'live';
 }
 
-export type FeedMessage = BallMessage | ResetMessage | CommentaryMessage;
+export type FeedMessage = BallMessage | ResetMessage | CommentaryMessage | ChatEvent | ChatRetractedEvent;
 
 export interface BallsReply {
   balls: BallMessage[];
@@ -201,3 +202,4 @@ export interface ScorecardReply {
 
 export * from './predictions.ts';
 export * from './ask.ts';
+export * from './chat.ts';
