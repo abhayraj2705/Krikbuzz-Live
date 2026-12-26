@@ -85,7 +85,9 @@ beforeEach(() => {
       ? { loop: 3, leaderboard: [], me: null }
       : path.includes('/scorecard')
         ? makeScorecard({ current: { innings: 1, strikerId: 'p1', nonStrikerId: 'p2', bowlerId: 'q6' } })
-        : { matches: [demo] };
+        : path.includes('/chat')
+          ? { messages: [] }
+          : { matches: [demo] };
     return Promise.resolve(new Response(JSON.stringify(body)));
   });
 });
@@ -93,7 +95,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const chatCalls = () => fetchMock.mock.calls.filter(([url]) => urlOf(url).includes('/chat')).length;
+
 describe('MatchScreen', () => {
+  it('shows chat from the socket, removes retracted messages, and fetches the chat again after a drop', async () => {
+    renderScreen();
+    await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));
+    server.open();
+    await userEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+    await screen.findByText('No messages yet. Say hello to the other fans.');
+    const chat = { id: 'm1', matchId: 'demo', userId: 'u9', name: 'Ravi', text: 'What a game', createdAt: new Date().toISOString() };
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'chat', message: chat }) }));
+    expect(await screen.findByText('What a game')).toBeInTheDocument();
+    // Another match's message on the same socket is not shown.
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'chat', message: { ...chat, id: 'm2', matchId: 'other', text: 'Elsewhere' } }) }));
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'chat_retracted', matchId: 'demo', id: 'm1' }) }));
+    await waitFor(() => expect(screen.queryByText('What a game')).toBeNull());
+    expect(screen.queryByText('Elsewhere')).toBeNull();
+
+    const before = chatCalls();
+    server.drop();
+    await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(1), { timeout: 3000 });
+    server.open();
+    await waitFor(() => expect(chatCalls()).toBe(before + 1));
+  });
+
   it(`opens the feed ${OPENING_BALLS} balls back from the match reply`, async () => {
     renderScreen();
     await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));

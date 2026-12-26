@@ -41,10 +41,13 @@ function setup({ online = true, random = 0.5 } = {}) {
   const statuses: string[] = [];
   const resets: string[] = [];
   const lines: string[] = [];
+  const chat: string[] = [];
   const listener: FeedListener = {
     onBall: (b) => seen.push(b.seq),
     onReset: (r) => resets.push(r.reason),
     onCommentary: (c) => lines.push(`${c.ballSeq}:${c.text}`),
+    onChat: (c) => chat.push(`chat ${c.message.id}:${c.message.text}`),
+    onChatRetracted: (c) => chat.push(`retracted ${c.id}`),
     onStatus: (s) => statuses.push(s),
   };
   const feed = new FeedConnection({
@@ -61,7 +64,7 @@ function setup({ online = true, random = 0.5 } = {}) {
     listener,
   });
   const last = () => sockets.at(-1)!;
-  return { feed, sockets, last, win, doc, state, seen, statuses, resets, lines };
+  return { feed, sockets, last, win, doc, state, seen, statuses, resets, lines, chat };
 }
 
 beforeEach(() => {
@@ -86,6 +89,20 @@ describe('FeedConnection', () => {
     expect(t.lines).toEqual(['11:Menon drives.', '10:An older ball.']);
     expect(t.seen).toEqual([11]);
     expect(t.feed.lastSeq).toBe(11);
+  });
+
+  it('passes on chat and retractions, which move no seq and never look like a gap', () => {
+    const t = setup();
+    t.feed.start(10);
+    t.last().open();
+    t.last().send({ type: 'chat', message: { id: 'm1', matchId: 'demo', userId: 'u1', name: 'Asha', text: 'Hi', createdAt: '' } });
+    t.last().send({ type: 'chat', message: { id: 'm2' } });
+    t.last().send({ type: 'chat_retracted', matchId: 'demo', id: 'm1' });
+    t.last().send({ type: 'chat_retracted', matchId: 'demo' });
+    t.last().send(ball(11));
+    expect(t.chat).toEqual(['chat m1:Hi', 'retracted m1']);
+    expect(t.seen).toEqual([11]);
+    expect(t.sockets).toHaveLength(1);
   });
 
   it('ignores live lines before any ball when starting live only', () => {

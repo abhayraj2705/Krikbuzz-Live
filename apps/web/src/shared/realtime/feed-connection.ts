@@ -1,4 +1,4 @@
-import type { BallMessage, CommentaryMessage, ResetMessage } from '@krikbuzz/contracts';
+import type { BallMessage, ChatEvent, ChatRetractedEvent, CommentaryMessage, ResetMessage } from '@krikbuzz/contracts';
 
 /** connecting: the first attempt. live: open. reconnecting: trying again. offline: the browser has no network. */
 export type FeedStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
@@ -16,6 +16,10 @@ export interface FeedListener {
   onReset(reset: ResetMessage): void;
   /** A live line replacing the commentary of a ball already delivered. */
   onCommentary?(commentary: CommentaryMessage): void;
+  /** A chat message just posted. It has no seq: chat missed while disconnected is fetched again, not replayed. */
+  onChat?(event: ChatEvent): void;
+  /** A posted chat message that a later check flagged. */
+  onChatRetracted?(event: ChatRetractedEvent): void;
   onStatus(status: FeedStatus): void;
 }
 
@@ -148,6 +152,19 @@ export class FeedConnection {
     if (type === 'ball') this.#onBall(message as BallMessage);
     else if (type === 'reset') this.#onReset(message as ResetMessage);
     else if (type === 'commentary') this.#onCommentary(message as CommentaryMessage);
+    else if (type === 'chat') this.#onChat(message as ChatEvent);
+    else if (type === 'chat_retracted') this.#onChatRetracted(message as ChatRetractedEvent);
+  }
+
+  #onChat(event: ChatEvent) {
+    const m = event.message as Partial<ChatEvent['message']> | undefined;
+    if (typeof m?.id !== 'string' || typeof m.text !== 'string' || typeof m.name !== 'string') return;
+    this.#o.listener.onChat?.(event);
+  }
+
+  #onChatRetracted(event: ChatRetractedEvent) {
+    if (typeof event.id !== 'string') return;
+    this.#o.listener.onChatRetracted?.(event);
   }
 
   #onCommentary(commentary: CommentaryMessage) {

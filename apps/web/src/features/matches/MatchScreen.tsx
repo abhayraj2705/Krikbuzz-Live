@@ -5,6 +5,8 @@ import { useMediaQuery } from '../../shared/ui/useMediaQuery.ts';
 import { AskPanel } from '../ask/AskPanel.tsx';
 import { momentOf } from '../celebrations/moments.ts';
 import { useAuth } from '../auth/auth-context.ts';
+import { addChatMessage, CHAT_KEY, removeChatMessage } from '../chat/api.ts';
+import { ChatPanel } from '../chat/ChatPanel.tsx';
 import { Announcer } from '../feed/Announcer.tsx';
 import { ConnectionBanner } from '../feed/ConnectionBanner.tsx';
 import { Feed } from '../feed/Feed.tsx';
@@ -27,6 +29,7 @@ const REFRESH_AFTER_OVER_MS = 3000;
 const TABS = [
   { id: 'feed', label: 'Feed' },
   { id: 'predict', label: 'Predict' },
+  { id: 'chat', label: 'Chat' },
   { id: 'ask', label: 'Ask' },
   { id: 'leaderboard', label: 'Leaderboard' },
 ];
@@ -60,8 +63,8 @@ function Account() {
 }
 
 /**
- * Scoreboard on top. On a phone, tabs for the feed, predictions, Ask and the leaderboard; on a wide screen,
- * the feed with the others beside it. Chat arrives in a later phase.
+ * Scoreboard on top. On a phone, tabs for the feed, predictions, chat, Ask and the leaderboard; on a wide
+ * screen, the feed with the others beside it.
  */
 export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }: { matchId: string; refreshDelayMs?: number }) {
   const queryClient = useQueryClient();
@@ -71,7 +74,14 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
   const { data: match } = useMatch(matchId);
   // Wait for the match reply, then open the feed a few balls back. No match yet: new balls only.
   const since = match === undefined ? undefined : match === null ? null : Math.max(0, match.lastSeq - OPENING_BALLS);
-  const feed = useLiveFeed(matchId, since);
+  const feed = useLiveFeed(matchId, since, {
+    onChat: ({ message }) => {
+      if (message.matchId === matchId) addChatMessage(queryClient, matchId, message);
+    },
+    onChatRetracted: ({ matchId: from, id }) => {
+      if (from === matchId) removeChatMessage(queryClient, matchId, id);
+    },
+  });
   const latest = feed.balls.at(-1) ?? null;
   const { data: card } = useScorecard(matchId);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -99,6 +109,16 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
   useEffect(() => {
     if (lastChange !== undefined) void queryClient.invalidateQueries({ queryKey: [SCORECARD_KEY, matchId] });
   }, [lastChange, matchId, queryClient]);
+
+  // Chat has no replay: after a drop, fetch the newest messages again for whatever was missed.
+  const wasDown = useRef(false);
+  useEffect(() => {
+    if (feed.status === 'reconnecting' || feed.status === 'offline') wasDown.current = true;
+    else if (feed.status === 'live' && wasDown.current) {
+      wasDown.current = false;
+      void queryClient.invalidateQueries({ queryKey: [CHAT_KEY, matchId] });
+    }
+  }, [feed.status, matchId, queryClient]);
 
   // Keyed on the over's last ball, not the newest ball, so the next ball does not cancel the timer.
   const lastOverEnd = feed.balls.findLast((b) => b.overComplete)?.seq;
@@ -140,6 +160,9 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
         <div className="contents lg:relative lg:flex lg:min-h-0 lg:flex-col lg:divide-y lg:divide-rule lg:overflow-y-auto">
           <Panel id="predict" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:px-0 lg:pt-0 lg:pb-6">
             <PredictPanel matchId={matchId} match={match} latest={latest} />
+          </Panel>
+          <Panel id="chat" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:px-0 lg:py-6">
+            <ChatPanel matchId={matchId} signInHere={!wide && tab === 'chat'} active={wide || tab === 'chat'} />
           </Panel>
           <Panel id="ask" selected={tab} className="flex-1 overflow-y-auto p-4 lg:flex-none lg:overflow-visible lg:px-0 lg:py-6">
             <AskPanel matchId={matchId} signInHere={!wide && tab === 'ask'} />
