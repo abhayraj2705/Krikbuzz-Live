@@ -115,6 +115,9 @@ apps/web/src/
       Cheers.tsx          the cheer buttons, and cheers floating up the chat
       ChatPanel.tsx       the messages, following new ones while at the bottom, and a box to post; a blocked message stays in the box to rephrase
       api.ts              the chat query, the send mutation, and adding or removing a message in the cache once
+    push/
+      alerts.ts           turning wicket alerts on and off: permission, the browser's subscription, and the API
+      WicketAlerts.tsx    the toggle beside the feed; hidden where the browser cannot receive pushes
     summary/
       api.ts              the summaries query, and adding or replacing one from the socket
       InningsSummaryCard.tsx  the newest finished innings in three lines, above the feed; hidden per innings on request
@@ -136,7 +139,7 @@ apps/web/src/
   styles/index.css        Tailwind
   test/                   Testing Library setup, and rendering with the app's providers
 apps/web/public/
-  sw.js                   the service worker: keeps the app so it opens offline
+  sw.js                   the service worker: keeps the app so it opens offline, and shows wicket alerts
   manifest.webmanifest    name, colours and icons, so the app can be installed
 ```
 
@@ -240,6 +243,17 @@ When a ball ends an innings, the worker writes its summary beside the tick loop,
 4. On start-up the worker writes any summary a crash left unwritten, for the current and the previous loop.
 
 The property test in `highlights.test.ts` checks the picks against a tally made straight from the balls over 40 simulated matches. `tests/integration/summary.test.ts` bowls a whole innings with the real worker and MongoDB, then checks the stored summary against the stored balls, with the AI failing, and with it rewording.
+
+## How wicket alerts are sent
+
+Web Push, with no library: `apps/worker/src/push/web-push.ts` encrypts each message for the browser (RFC 8291, aes128gcm) and signs a VAPID token for the push service (RFC 8292) with Node's own crypto. Its test checks the encryption against the RFC's worked example byte for byte, and decrypts messages the way a browser does.
+
+1. A fan turns alerts on: the browser subscribes with the server's VAPID public key, and `POST /push` stores the subscription for the match being played (`loop`). Only endpoints on the known push services are accepted, so nobody can make the worker send requests elsewhere, such as into the VM.
+2. After a wicket is stored, the worker finds the subscriptions for that match and loop that have not had it, beside the tick loop. For each, it first moves `lastWicketSeq` to the wicket's seq with an update guarded on the old value, and only then sends. A retry, or a second worker, finds nothing to claim, so each wicket is pushed once.
+3. A 404 or 410 from the push service means the browser unsubscribed: the subscription is deleted. Subscriptions also expire after 30 minutes, a backstop on "until the match ends".
+4. The service worker shows the push as a notification, tagged per match so a new wicket replaces the last, and opens the match when tapped.
+
+The keys come from `node apps/worker/scripts/vapid-keys.mjs`. The worker needs the pair and `VAPID_SUBJECT`; the hubs need only the public key. With none set, the toggle reports that alerts are unavailable.
 
 ## How Ask answers
 

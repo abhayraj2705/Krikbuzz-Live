@@ -2,7 +2,9 @@
 
 A real-time cricket match centre with AI. The brief is in [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) and the design is in [Krikbuzz_Live_Implementation_Plan.md](Krikbuzz_Live_Implementation_Plan.md).
 
-**Status:** phases 1 to 7 of 12 are done: accounts and roles; three always-live matches, each with its ball feed and scorecard; the WebSocket feed with replay on reconnect; the web app's live scoreboard and ball-by-ball feed, which survive drops and airplane mode; predictions with a live leaderboard; AI commentary and Ask the match; and fan chat with a rate limit and AI moderation. Deployment is next, so there is no live link yet.
+**Live:** the web app is at https://web-psi-three-66.vercel.app and the API at https://krikbuzz.140.238.245.54.sslip.io.
+
+**Status:** every phase of the plan is built except voice Ask (phase 9), which was left out by choice: accounts and roles; three always-live matches with their feeds and scorecards; the WebSocket feed with replay; the live scoreboard and feed, which survive drops and airplane mode; predictions and a leaderboard; AI commentary and Ask the match; moderated fan chat; the deployment; the app opening offline on its last scorecard (phase 8); two hubs behind one address (phase 10); an AI-worded summary of each innings (phase 11); and wicket alerts by push notification (phase 12).
 
 ## Develop
 
@@ -66,6 +68,10 @@ On a Linux server with Docker, and a domain pointing at it with ports 80 and 443
 
 MongoDB has no public port.
 
+### Wicket alerts
+
+Make a key pair once with `node apps/worker/scripts/vapid-keys.mjs` and put both lines in `infra/.env`, with `VAPID_SUBJECT` set to your site's https address or a `mailto:` address. Keep the private key secret. Restart the worker and both hubs. Changing the keys later makes every browser subscribe again.
+
 ### Updating a running server
 
 There are two API hubs, `server` and `server-2`. Restart them one at a time, so fans always have one to reconnect to:
@@ -105,6 +111,7 @@ The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_A
 - Passwords need at least 6 characters.
 - Three matches are played at the same time: `demo`, `kol-del` and `blr-hyd`, listed in `FIXTURES` in `packages/cricket/src/teams.ts`. Each has its own feed, chat, predictions and leaderboard. For an admin, `simulate` on any of them answers "already running".
 - Live AI commentary is written for `demo` only, so three matches cost no more than one. The others use the hand-written lines.
+- Wicket alerts are for signed-in fans, one match at a time: they stop when the match ends, so an endless loop never becomes spam. They work in Chrome, Edge and Firefox, and on an iPhone once the app is added to the home screen (iOS 16.4 or later); elsewhere the toggle is hidden.
 - When an innings ends, every match gets a summary of three highlights: the top batter, the best bowler and the costliest over. The figures come from the stored balls; the AI only rewords them, and a line that changes a figure keeps the plain template line.
 - Admins get an admin page at `/admin`, linked from the header: match health, AI use against the daily caps, accounts, and chat moderation. The web app is the same for everyone else.
 - Ten failed logins for one email within 5 minutes block that email until the 5 minutes end. That count is kept by each of the two hubs, so a guesser spread across both gets up to 20. Chat, cheer and Ask limits are shared in Redis.

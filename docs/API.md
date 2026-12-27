@@ -24,6 +24,9 @@ Every error looks like this:
 | `POST /api/matches/:id/chat` `{text}` | fan | 201 `{message}` | 400, 401, 404, 422 `MESSAGE_BLOCKED` or `MESSAGE_UNCHECKED`, 429 `TOO_MANY_MESSAGES` |
 | `POST /api/matches/:id/cheers` `{cheer}` | fan | 202 `{cheer}` | 400, 401, 404, 429 `TOO_MANY_CHEERS` |
 | `POST /api/matches/:id/ask` `{question}` | fan | 200 `{answer, …}` | 400, 401, 404, 429 `TOO_MANY_QUESTIONS` |
+| `GET /api/push/key` | none | 200 `{publicKey}`, null when alerts are off | |
+| `POST /api/matches/:id/push` `{subscription}` | fan | 201 `{matchId, loop, expiresAt}` | 400, 401, 404, 429 `TOO_MANY_SUBSCRIPTIONS`, 503 `PUSH_UNAVAILABLE` |
+| `DELETE /api/matches/:id/push` `{endpoint}` | fan | 204 | 400, 401 |
 | `POST /api/matches/:id/simulate` | admin | 200 `{matchId, status}` | 401 `UNAUTHENTICATED`, 403 `ADMIN_ONLY`, 404 |
 | `GET /api/admin/overview?match=` | admin | 200, see Admin | 401, 403 |
 | `GET /api/admin/matches/:id/chat` | admin | 200 `{messages}` | 401, 403, 404 |
@@ -202,6 +205,14 @@ The web app's admin page is at `/admin`.
 ```
 
 `highlights` are always the top batter, the best bowler and the costliest over, in that order, with figures from the stored balls. `lines` has one line per highlight. `source` is `ai` when at least one line was reworded by the AI; every line keeps its highlight's figures either way.
+
+## Wicket alerts
+
+A fan's browser subscribes with the key from `GET /api/push/key`, then sends what `PushSubscription.toJSON()` gives as `subscription`: `{endpoint, keys: {p256dh, auth}}`. The endpoint must be an https URL on a browser push service (Google, Mozilla, Apple or Microsoft); anything else gets 400, so a subscription cannot point the server at another address.
+
+- Alerts are for the match being played, or the next one if it has just ended, and stop when it ends: `loop` in the reply says which match. Subscribing the same browser again moves it to the current match.
+- Each wicket sends one push per subscription: `{"title":"Wicket! MUM 120/4","body":"V. Menon caught off K. Iqbal (14.2 overs)","tag":"wicket-demo","url":"/match/demo"}`. The push service may hold it for 2 minutes for a phone that is offline.
+- A fan may have alerts on in 5 browsers per match. `DELETE` turns one off; only its own fan can.
 
 ## Scorecard
 
