@@ -121,6 +121,12 @@ apps/web/src/
     summary/
       api.ts              the summaries query, and adding or replacing one from the socket
       InningsSummaryCard.tsx  the newest finished innings in three lines, above the feed; hidden per innings on request
+    scorecard/
+      ScorecardPanel.tsx  the Scorecard tab: batting and bowling for either innings, or the graphs
+      InningsTables.tsx   one innings as a printed scorecard has it
+      Charts.tsx          the run race and runs per over, drawn in SVG, and the same numbers as a table
+      chart-data.ts       the card's overs turned into what the graphs draw
+      live-card.ts        the fetched card with the balls since added on
     predictions/
       next-over.ts        which over to predict and when it closes, from the newest ball
       PredictPanel.tsx    three one-tap choices, the locked pick and recent results

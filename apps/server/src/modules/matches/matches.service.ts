@@ -1,4 +1,4 @@
-import type { BallMessage, MatchListItem, ScorecardReply, SummariesReply } from '@krikbuzz/contracts';
+import type { BallMessage, MatchListItem, OverStat, ScorecardReply, SummariesReply } from '@krikbuzz/contracts';
 import { matchSummary, scorecard } from '@krikbuzz/cricket';
 import { BALL_PROJECTION, type Ball, collections, summaryReply } from '@krikbuzz/store';
 import type { Db } from 'mongodb';
@@ -25,6 +25,36 @@ export function createMatchService(db: Db) {
     const match = await matches.findOne({ _id: id });
     if (!match?.state) throw notFound('MATCH_NOT_FOUND', 'There is no such match.');
     return { ...match, state: match.state };
+  }
+
+  /**
+   * Runs and wickets in each over of the current match, by innings, added up from its stored balls: about 250
+   * at most, read through the (matchId, seq) index. Balls newer than the match read here are left out, so the
+   * overs always add up to the card's own totals.
+   */
+  async function oversOf(match: Awaited<ReturnType<typeof liveMatch>>): Promise<Map<number, OverStat[]>> {
+    const { loop } = match.state;
+    const from = match.loopStarts.find((s) => s.loop === loop)?.seq ?? 1;
+    const rows = await balls
+      .aggregate<{ _id: { innings: number; over: number }; runs: number; wickets: number }>([
+        { $match: { matchId: match._id, seq: { $gte: from, $lte: match.lastSeq }, loop } },
+        {
+          $group: {
+            _id: { innings: '$innings', over: '$over' },
+            runs: { $sum: '$runs' },
+            wickets: { $sum: { $cond: [{ $ifNull: ['$wicket', false] }, 1, 0] } },
+          },
+        },
+        { $sort: { '_id.innings': 1, '_id.over': 1 } },
+      ])
+      .toArray();
+    const byInnings = new Map<number, OverStat[]>();
+    for (const { _id, runs, wickets } of rows) {
+      const overs = byInnings.get(_id.innings) ?? [];
+      overs.push({ over: _id.over, runs, wickets });
+      byInnings.set(_id.innings, overs);
+    }
+    return byInnings;
   }
 
   return {
@@ -57,7 +87,14 @@ export function createMatchService(db: Db) {
 
     async scorecard(id: string): Promise<ScorecardReply> {
       const match = await liveMatch(id);
-      return { matchId: match._id, lastSeq: match.lastSeq, ...scorecard(match.state) };
+      const card = scorecard(match.state);
+      const byOver = await oversOf(match);
+      return {
+        matchId: match._id,
+        lastSeq: match.lastSeq,
+        ...card,
+        innings: card.innings.map((i) => ({ ...i, overs: byOver.get(i.number) ?? [] })),
+      };
     },
 
     /** The newest innings summaries, newest first: this match's finished innings, then the last match's. */

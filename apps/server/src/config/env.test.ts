@@ -62,3 +62,9 @@ it.each([
 ])('refuses to start with %s', (_label, env, message) => {
   expect(() => loadConfig(env)).toThrow(message);
 });
+
+it('starts with every optional setting passed as empty text, as Docker Compose does for one left out', () => {
+  const empty = { REDIS_URL: '', PREDICTION_WINDOW: '', ASK_DAILY_CAP: '', CORS_ORIGINS: '', VAPID_PUBLIC_KEY: '', AI_PROVIDER: '' };
+  expect(loadConfig({ ...valid, ...empty })).toEqual(loadConfig(valid));
+  expect(() => loadConfig({ ...valid, JWT_SECRET: '' })).toThrow(/JWT_SECRET/);
+});

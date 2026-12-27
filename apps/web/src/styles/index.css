@@ -25,6 +25,9 @@
   --color-chalk-dim: #a9b8ad;
   --color-leather: #b3261e;
   --color-boundary: #c99700;
+  /* The two sides in graphs: told apart by colour-blind readers too, and clear of wicket red and boundary gold. */
+  --color-side-a: #1c7a50;
+  --color-side-b: #3f6fd1;
 }
 
 html {

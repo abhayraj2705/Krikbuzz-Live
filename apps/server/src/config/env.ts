@@ -31,7 +31,8 @@ const Env = z.object({
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
-  const parsed = Env.safeParse(env);
+  // Docker Compose passes a setting left out of infra/.env as empty text, which means the same as not set.
+  const parsed = Env.safeParse(Object.fromEntries(Object.entries(env).filter(([, value]) => value !== '')));
   if (!parsed.success) throw new Error(`Bad environment:\n${z.prettifyError(parsed.error)}`);
   const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW, ASK_DAILY_CAP: askDailyCap, MODERATION_DAILY_CAP: moderationDailyCap, CORS_ORIGINS, VAPID_PUBLIC_KEY } =
     parsed.data;

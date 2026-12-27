@@ -17,7 +17,13 @@ interface BallsReply {
 interface MatchesReply {
   matches: { id: string; lastSeq: number; loop: number; nextOver: object; score: object }[];
 }
-type Scorecard = ReturnType<typeof scorecard> & { matchId: string; lastSeq: number };
+type EngineCard = ReturnType<typeof scorecard>;
+type Overs = { over: number; runs: number; wickets: number }[];
+type Scorecard = Omit<EngineCard, 'innings'> & {
+  matchId: string;
+  lastSeq: number;
+  innings: (EngineCard['innings'][number] & { overs?: Overs })[];
+};
 
 const demo = async () => {
   const { body } = await get<MatchesReply>('/api/matches');
@@ -67,7 +73,16 @@ it('serves a scorecard that equals its own balls replayed', async () => {
   // newMatch puts the side batting first first, whatever the loop, so undo that for even loops.
   const original: MatchState['teams'] = card.loop % 2 === 1 ? teams : [teams[1], teams[0]];
   const rebuilt = scorecard(fold(newMatch(original, card.loop), mine));
-  const { matchId, lastSeq, ...served } = card;
+  const { matchId, lastSeq, ...rest } = card;
+  // The overs are added up from the balls, not part of the engine's card: checked against the same balls here.
+  const innings = rest.innings.map((i) => {
+    const total = (key: 'runs' | 'wickets') => i.overs?.reduce((sum, o) => sum + o[key], 0);
+    expect([total('runs'), total('wickets')]).toEqual([i.score.runs, i.score.wickets]);
+    const plain: Partial<typeof i> = { ...i };
+    delete plain.overs;
+    return plain;
+  });
+  const served = { ...rest, innings };
   expect([matchId, lastSeq]).toEqual(['demo', expect.any(Number)]);
   expect(served).toEqual(JSON.parse(JSON.stringify(rebuilt)));
 });
