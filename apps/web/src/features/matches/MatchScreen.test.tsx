@@ -202,6 +202,22 @@ describe('MatchScreen', () => {
     expect(await screen.findByText(/predict the next over to get on the board/i)).toBeInTheDocument();
   });
 
+  // jsdom has no layout, so this checks the classes that keep the board from spilling over the panel below it.
+  it('lets the scoreboard column grow for the feed only, so it never overlaps another panel on a phone', async () => {
+    renderScreen();
+    const column = screen.getByRole('tablist', { name: 'Match' }).parentElement!;
+    expect(column).toHaveClass('flex-1');
+
+    for (const name of ['Predict', 'Chat', 'Ask', 'Leaderboard']) {
+      await userEvent.click(screen.getByRole('tab', { name }));
+      expect(column).toHaveClass('flex-none');
+      expect(column).not.toHaveClass('flex-1');
+    }
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Feed' }));
+    expect(column).toHaveClass('flex-1');
+  });
+
   it('refreshes the leaderboard shortly after an over ends, even as the next ball arrives', async () => {
     renderScreen(50);
     await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));

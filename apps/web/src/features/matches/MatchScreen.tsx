@@ -126,7 +126,9 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
       </header>
       <ConnectionBanner status={feed.status} lastBallAt={feed.lastBallAt} />
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:gap-8 lg:px-4 lg:pb-4">
-        <div className="flex min-h-0 flex-1 flex-col">
+        {/* On a phone the feed's panel is in this column and the others are outside it. The column grows only for
+            the feed: growing beside another panel halves the height, and the board spills over that panel. */}
+        <div className={`flex flex-col lg:min-h-0 lg:flex-1 ${tab === 'feed' ? 'min-h-0 flex-1' : 'flex-none'}`}>
           <div className="shrink-0 px-3 pb-3 sm:px-4 lg:px-0">
             <div ref={boardRef} className="relative overflow-hidden rounded-md bg-board text-chalk">
               <Scoreboard matchId={matchId} latest={latest} thisOver={currentOver(feed.balls)} balls={feed.balls} />
