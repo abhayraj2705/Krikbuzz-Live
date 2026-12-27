@@ -34,13 +34,16 @@ const box = () => screen.getByRole('textbox', { name: 'Your message' });
 beforeEach(() => localStorage.clear());
 
 describe('ChatPanel', () => {
-  it('shows the chat to a visitor, with a login form to post', async () => {
+  it('shows the chat to a visitor, with a login form one tap away', async () => {
     api({ list: [message('a', 'What a catch!')] });
     renderPanel();
     expect((await shown()).getByText('What a catch!')).toBeInTheDocument();
     expect(list().getByText('Ravi')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Your message' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Log in to chat and cheer' }));
+    expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the chat' }));
+    expect(list().getByText('What a catch!')).toBeInTheDocument();
   });
 
   it('only points to the login form when another panel already shows one', async () => {
@@ -109,7 +112,7 @@ describe('ChatPanel', () => {
     api({ post: () => json({ error: { code: 'UNAUTHENTICATED', message: 'Please log in.' } }, 401) });
     renderPanel();
     await userEvent.type(await screen.findByRole('textbox', { name: 'Your message' }), 'hi{Enter}');
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument());
+    expect(await screen.findByRole('button', { name: 'Log in to chat and cheer' })).toBeInTheDocument();
   });
 
   it('does not send an empty message, and counts down near the limit', async () => {
@@ -136,5 +139,60 @@ describe('ChatPanel', () => {
     act(() => removeChatMessage(client, 'demo', 'a'));
     await waitFor(() => expect(list().queryByText('First')).toBeNull());
     expect(list().getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringContaining('Second')]);
+  });
+
+  it('sets match notes among the messages by time, and marks a leader', async () => {
+    api({
+      list: [
+        message('a', 'Before', { createdAt: '2026-12-26T10:00:00.000Z' }),
+        message('b', 'After', { createdAt: '2026-12-26T10:00:20.000Z' }),
+        message('c', 'Again', { createdAt: '2026-12-26T10:00:21.000Z' }),
+      ],
+    });
+    renderWithProviders(
+      <ChatPanel
+        matchId="demo"
+        ranks={new Map([['u9', 1]])}
+        notes={[{ id: '7-6', kind: 'six', text: 'Six! V. Menon off K. Iqbal. 40/1', at: '2026-12-26T10:00:10.000Z' }]}
+      />,
+    );
+    const rows = (await shown()).getAllByRole('listitem').map((li) => li.textContent);
+    expect(rows).toEqual([
+      expect.stringContaining('Before'),
+      'Six! V. Menon off K. Iqbal. 40/1',
+      expect.stringContaining('After'),
+      'RAgain', // the same fan straight after: the name is not said again
+    ]);
+    expect(rows[0]).toContain('#1 on the leaderboard');
+  });
+
+  it('sends a ready-made line and a cheer in one tap each', async () => {
+    signedIn();
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method !== 'POST') return Promise.resolve(json({ messages: [] }));
+      const body = JSON.parse(init.body as string) as { text?: string; cheer?: string };
+      if (urlOf(input).endsWith('/cheers')) return Promise.resolve(json({ cheer: body.cheer }, 202));
+      return Promise.resolve(json({ message: message('new', body.text!, { userId: 'u1', name: 'Asha' }) }, 201));
+    });
+    renderWithProviders(<ChatPanel matchId="demo" battingTeam="MUM" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Come on MUM!' }));
+    expect((await shown()).getByText('Come on MUM!')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cheer: Fire' }));
+    const cheer = fetch.mock.calls.find(([url]) => urlOf(url) === '/api/matches/demo/cheers')!;
+    expect(JSON.parse(cheer[1]!.body as string)).toEqual({ cheer: '🔥' });
+  });
+
+  it('says so when a cheer is refused', async () => {
+    signedIn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      Promise.resolve(
+        urlOf(input).endsWith('/cheers')
+          ? json({ error: { code: 'TOO_MANY_CHEERS', message: 'Easy! Give the next cheer a moment.' } }, 429)
+          : json({ messages: [] }),
+      ),
+    );
+    renderPanel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Cheer: Party' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Give the next cheer a moment');
   });
 });

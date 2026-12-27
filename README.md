@@ -2,7 +2,7 @@
 
 A real-time cricket match centre with AI. The brief is in [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) and the design is in [Krikbuzz_Live_Implementation_Plan.md](Krikbuzz_Live_Implementation_Plan.md).
 
-**Status:** phases 1 to 7 of 12 are done: accounts and roles; the always-live demo match with its ball feed and scorecard; the WebSocket feed with replay on reconnect; the web app's live scoreboard and ball-by-ball feed, which survive drops and airplane mode; predictions with a live leaderboard; AI commentary and Ask the match; and fan chat with a rate limit and AI moderation. Deployment is next, so there is no live link yet.
+**Status:** phases 1 to 7 of 12 are done: accounts and roles; three always-live matches, each with its ball feed and scorecard; the WebSocket feed with replay on reconnect; the web app's live scoreboard and ball-by-ball feed, which survive drops and airplane mode; predictions with a live leaderboard; AI commentary and Ask the match; and fan chat with a rate limit and AI moderation. Deployment is next, so there is no live link yet.
 
 ## Develop
 
@@ -76,7 +76,7 @@ The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_A
 
 ## Assumptions
 
-- The demo match loops forever: 20 overs a side, a ball every 2.5 s (`TICK_MS`), about 10 minutes a match.
+- Every match loops forever: 20 overs a side, a ball every 2.5 s (`TICK_MS`), about 10 minutes a match.
 - `GET /balls` and replay keep only the last three matches (about 30 minutes). See [docs/API.md](docs/API.md).
 - Commentary never contains numbers: the score is on screen beside it, and a line that cannot state a figure cannot state a wrong one. AI lines are marked "AI" in the feed.
 - Ask answers questions about this match's data only. It does not predict results or answer general cricket questions.
@@ -85,10 +85,11 @@ The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_A
 - A message is checked by word lists first, then by the AI within 1.5 s. Abuse on the lists is blocked (422) even with the AI down. When the AI cannot answer in time, a message with a borderline word ("idiot", "kill") is turned away with "please rephrase", and anything else is posted and rechecked in the background; if the recheck flags it, it is retracted for everyone. Cricket phrases such as "death overs" and "killed that ball" pass without the AI. `MODERATION_DAILY_CAP` (20,000 by default) bounds the AI calls a day.
 - Fans predict the runs in an over, not the next ball, because the brief's buckets are runs per over. The API accepts any over not yet started (`PREDICTION_WINDOW=any`); the app offers only the next one. `next` is the strict reading.
 - "3 for the next one" means a neighbouring bucket on either side, so `6-10` neighbours both others.
-- The leaderboard is per match, and shows the finished match until the next one scores its first over.
+- The leaderboard is per match, and shows the finished match until the next one scores its first over. Its winner is announced about 3 s after the last ball to everyone watching, and stays on the Leaderboard tab until the next match ends. Fans level on points and exact hits share the win.
 - v1 does not simulate free hits, or byes and leg byes off a no-ball.
 
 - Passwords need at least 6 characters.
-- `demo` is the only match. For an admin, `simulate` on it answers "already running".
+- Three matches are played at the same time: `demo`, `kol-del` and `blr-hyd`, listed in `FIXTURES` in `packages/cricket/src/teams.ts`. Each has its own feed, chat, predictions and leaderboard. For an admin, `simulate` on any of them answers "already running".
+- Live AI commentary is written for `demo` only, so three matches cost no more than one. The others use the hand-written lines.
 - Admins get an admin page at `/admin`, linked from the header: match health, AI use against the daily caps, accounts, and chat moderation. The web app is the same for everyone else.
 - Ten failed logins for one email within 5 minutes block that email until the 5 minutes end.

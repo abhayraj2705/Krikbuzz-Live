@@ -61,3 +61,31 @@ body {
     animation: none;
   }
 }
+
+/* A cheer drifting up the chat. With reduced motion it only fades, but still ends, so it is still removed. */
+@keyframes cheer-float {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(0.7);
+  }
+  20% {
+    transform: translateY(-2rem) scale(1.1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-9rem) scale(1);
+  }
+}
+@keyframes cheer-fade {
+  to {
+    opacity: 0;
+  }
+}
+.cheer-float {
+  animation: cheer-float 2.2s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cheer-float {
+    animation: cheer-fade 2.2s forwards;
+  }
+}

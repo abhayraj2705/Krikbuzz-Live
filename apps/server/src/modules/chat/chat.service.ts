@@ -1,5 +1,5 @@
 import type { Moderator } from '@krikbuzz/ai';
-import type { ChatEvent, ChatMessage, ChatRetractedEvent } from '@krikbuzz/contracts';
+import type { ChatEvent, ChatMessage, ChatRetractedEvent, Cheer, CheerEvent } from '@krikbuzz/contracts';
 import { collections, MESSAGE_TTL_MS, type MessageDoc } from '@krikbuzz/store';
 import type { Db } from 'mongodb';
 import { HttpError, notFound } from '../../common/http-error.ts';
@@ -67,6 +67,13 @@ export function createChatService(db: Db, { moderator, now, broadcast }: ChatDep
       const event: ChatEvent = { type: 'chat', message };
       broadcast(matchId, JSON.stringify(event));
       return message;
+    },
+
+    /** Sends a cheer to everyone watching. Nothing is stored. */
+    async cheer(matchId: string, cheer: Cheer): Promise<void> {
+      await requireMatch(matchId);
+      const event: CheerEvent = { type: 'cheer', matchId, cheer };
+      broadcast(matchId, JSON.stringify(event));
     },
 
     async list(matchId: string): Promise<ChatMessage[]> {

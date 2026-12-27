@@ -27,7 +27,7 @@ export function createMatchService(db: Db) {
 
   return {
     async list(): Promise<MatchListItem[]> {
-      const all = await matches.find({ state: { $ne: null } }).toArray();
+      const all = await matches.find({ state: { $ne: null } }, { sort: { createdAt: 1, _id: 1 } }).toArray();
       return all.map((m) => ({
         id: m._id,
         name: `${m.teams[0].name} vs ${m.teams[1].name}`,

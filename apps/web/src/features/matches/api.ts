@@ -4,6 +4,11 @@ import { getJson } from '../../shared/api/http.ts';
 
 export const fetchMatches = () => getJson<MatchesReply>('/api/matches');
 
+/** Every live match. All users of the list share one copy, refreshed as often as the keenest of them asks. */
+export function useMatches(refetchInterval: number) {
+  return useQuery({ queryKey: ['matches'], queryFn: fetchMatches, refetchInterval });
+}
+
 /**
  * One match from GET /api/matches. The live feed keeps the score current between fetches,
  * and asks for a fresh copy when an innings or match ends, so this only polls as a safety net.

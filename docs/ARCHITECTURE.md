@@ -13,7 +13,7 @@ client -> Caddy (HTTPS, one origin) -> server (Express + WebSocket hub) <--- Red
 - `packages/contracts`: request schemas and types shared with clients.
 - `packages/ai`: the LLM client for DeepSeek and OpenRouter, the commentary line bank and checks, and Ask. No database access.
 - `apps/server`: the REST API. `createApp({db, jwtSecret, now})` takes everything it depends on, so tests control the clock and the database.
-- `apps/worker`: bowls a ball every 2.5 s against absolute deadlines.
+- `apps/worker`: plays every fixture at once. Each match has its own `MatchWorker`, scorer and tick loop, and bowls a ball every 2.5 s against absolute deadlines, spread out so they never all bowl together.
 - `tests/integration`: the apps against a real MongoDB. `tests/contract`: any running deployment, over HTTP.
 
 ## Backend layout
@@ -75,11 +75,14 @@ The web app is React, Vite, Tailwind and TanStack Query. It is split by feature,
 apps/web/src/
   main.tsx                entry point
   app/
-    App.tsx               the app: providers and the match screen
+    App.tsx               the app: providers, and which page the path means
     providers.tsx         the query client and auth
   features/
     matches/
       api.ts              fetchMatches, useMatch and useScorecard
+      MatchesScreen.tsx   the home page: a card for every live match
+      MatchSwitcher.tsx   the other matches with their scores, above the scoreboard
+      match-text.ts       the state of play in words, from the match list alone
       MatchScreen.tsx     scoreboard card on top, with its celebrations; tabs on a phone, side panel when wide; refreshes picks after each over and the scorecard after each wicket, over and innings
       Scoreboard.tsx      the ground's board: both sides, the total on number plates, the chase and rates, the batters and bowler, and this over
       live-crease.ts      the batters and bowler as of the newest ball: the scorecard plus the live balls since it
@@ -106,24 +109,30 @@ apps/web/src/
       AdminScreen.tsx     /admin: is the match running, AI use against the daily caps, accounts, and the chat to moderate; a login form for visitors and a plain refusal for fans
       api.ts              the overview and chat queries, and the retract and simulate mutations
     chat/
+      notes.ts            the wickets, sixes and innings ends set among the messages, and the one-tap replies that fit them
+      Cheers.tsx          the cheer buttons, and cheers floating up the chat
       ChatPanel.tsx       the messages, following new ones while at the bottom, and a box to post; a blocked message stays in the box to rephrase
       api.ts              the chat query, the send mutation, and adding or removing a message in the cache once
     predictions/
       next-over.ts        which over to predict and when it closes, from the newest ball
       PredictPanel.tsx    three one-tap choices, the locked pick and recent results
-      Leaderboard.tsx     ranks, with the fan's own row marked
+      Leaderboard.tsx     ranks, with the fan's own row marked, and who won the last match
+      winner.ts           a finished match's final board and who won it
+      WinnerCard.tsx      announces the winner after the last ball
       api.ts              queries and the predict mutation; a 401 signs out
   shared/
     api/http.ts           getJson, sendJson and ApiError: one way to call the API
     api/backend.ts        where the API is: this origin, or VITE_API_URL when the app is hosted elsewhere
-    routing/              usePath, navigate and Link: two pages, so pushState instead of a router library
+    routing/              usePath, navigate and Link: three pages, so pushState instead of a router library
     realtime/feed-connection.ts  the socket: order, gaps, resets, reconnects
     ui/                   Skeleton, ErrorState, accessible tabs and useMediaQuery
   styles/index.css        Tailwind
   test/                   Testing Library setup, and rendering with the app's providers
 ```
 
-The next over is worked out from the newest ball, because the match reply is fetched only every 30 s. The leaderboard and the fan's picks are fetched again 3 s after each over ends, which gives the worker time to score it. The timer is keyed on the over's last ball, so the next ball does not cancel it. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
+The next over is worked out from the newest ball, because the match reply is fetched only every 30 s. The leaderboard and the fan's picks are fetched again 3 s after each over ends, which gives the worker time to score it. The timer is keyed on the over's last ball, so the next ball does not cancel it.
+
+The leaderboard's winner is announced the same way, 3 s after a match's last ball. By then the next match has begun and the feed holds only its balls, so the feed state keeps which match just finished (`finished`), and the final board is asked for by its `loop`. Nothing new is stored: the winner is always worked out from the scored predictions. The app calls relative paths such as `/api/matches`. In development, Vite forwards `/api` and `/ws` to the Compose stack on port 8080.
 
 Unit tests sit next to the file they test, as `*.test.ts` or `*.test.tsx`.
 

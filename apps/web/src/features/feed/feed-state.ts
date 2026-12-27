@@ -17,6 +17,11 @@ export interface FeedState {
   lastBallAt: number | null;
   /** The newest ball, if it arrived live on its own rather than in a catch-up burst. Only it is celebrated. */
   freshSeq: number | null;
+  /**
+   * The match that ended while the fan was watching, and when. Kept while the next one starts, 2.5 s later,
+   * because its leaderboard winner is announced after that.
+   */
+  finished: { loop: number; at: string } | null;
 }
 
 export type FeedAction =
@@ -25,7 +30,7 @@ export type FeedAction =
   | { type: 'status'; status: FeedStatus }
   | { type: 'commentary'; ballSeq: number; text: string };
 
-export const emptyFeed: FeedState = { balls: [], status: 'connecting', lastBallAt: null, freshSeq: null };
+export const emptyFeed: FeedState = { balls: [], status: 'connecting', lastBallAt: null, freshSeq: null, finished: null };
 
 export function feedReducer(state: FeedState, action: FeedAction): FeedState {
   switch (action.type) {
@@ -35,7 +40,8 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
       if (ball.loop < loop) return state; // replay from a match that has ended
       const balls = ball.loop > loop ? [ball] : [...state.balls, ball].slice(-MAX_BALLS);
       const fresh = state.lastBallAt !== null && at - state.lastBallAt >= FRESH_GAP_MS;
-      return { ...state, balls, lastBallAt: at, freshSeq: fresh ? ball.seq : null };
+      const finished = fresh && ball.matchComplete ? { loop: ball.loop, at: ball.createdAt } : state.finished;
+      return { ...state, balls, lastBallAt: at, freshSeq: fresh ? ball.seq : null, finished };
     }
     case 'reset':
       // "ahead" means the server's seqs restarted below ours: what we hold no longer lines up.

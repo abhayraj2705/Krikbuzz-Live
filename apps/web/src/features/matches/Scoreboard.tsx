@@ -16,6 +16,8 @@ interface ScoreboardProps {
   thisOver?: BallMessage[];
   /** Every ball the feed holds, to keep the batters and bowler current between scorecard fetches. */
   balls?: BallMessage[];
+  /** On a phone, leave out the players and this over, to give the panel below more room. */
+  compact?: boolean;
 }
 
 /** The live ball's score, if it carries on from the match reply. A new innings waits for the reply, which names the batting side. */
@@ -179,7 +181,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
  * The match at a glance, laid out like the board at a ground: both sides, the total, the chase, who is in and
  * who is bowling, and this over. Live balls keep it current; the match reply and the scorecard fill in the rest.
  */
-export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [] }: ScoreboardProps) {
+export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [], compact = false }: ScoreboardProps) {
   const { data: match, isPending, isError, refetch } = useMatch(matchId);
   const { data: card } = useScorecard(matchId);
 
@@ -211,6 +213,7 @@ export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [] }
   const need = score.target === null ? null : score.target - score.runs;
   const requiredRate = need !== null && ballsLeft > 0 ? ((need * 6) / ballsLeft).toFixed(2) : null;
   const crease = card && !match.complete ? liveCrease(card, balls) : null;
+  const extras = compact ? 'hidden sm:block' : '';
   const winner = match.complete ? match.result?.winnerTeamId : undefined;
 
   return (
@@ -266,13 +269,13 @@ export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [] }
       </div>
 
       {crease && crease.batters.length > 0 && (
-        <div className="border-t border-chalk/15 pt-2 sm:pt-3">
+        <div className={`${extras} border-t border-chalk/15 pt-2 sm:pt-3`}>
           <CreaseBoard crease={crease} />
         </div>
       )}
 
       {over.length > 0 && (
-        <div className="border-t border-chalk/15 pt-2 sm:pt-3">
+        <div className={`${extras} border-t border-chalk/15 pt-2 sm:pt-3`}>
           <ThisOver balls={over} />
         </div>
       )}

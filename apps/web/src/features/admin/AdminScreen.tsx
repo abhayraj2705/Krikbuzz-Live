@@ -7,9 +7,10 @@ import { Skeleton } from '../../shared/ui/Skeleton.tsx';
 import { AccountMenu } from '../auth/AccountMenu.tsx';
 import { AuthForm } from '../auth/AuthForm.tsx';
 import { useAuth } from '../auth/auth-context.ts';
+import { useMatches } from '../matches/api.ts';
 import { useAdminChat, useAdminOverview, useRetract, useSimulate } from './api.ts';
 
-const MATCH_ID = 'demo';
+const FIRST_MATCH = 'demo';
 /** A ball is due every 2.5 s; with none for this long, something is wrong. The plan alerts at the same mark. */
 export const STALE_AFTER_MS = 10_000;
 
@@ -63,13 +64,13 @@ function Usage({ label, usage }: { label: string; usage: AiUsage }) {
   );
 }
 
-function MatchSection({ overview }: { overview: AdminOverview }) {
-  const simulate = useSimulate(MATCH_ID);
+function MatchSection({ matchId, overview }: { matchId: string; overview: AdminOverview }) {
+  const simulate = useSimulate(matchId);
   const { match } = overview;
   if (!match) {
     return (
       <Section id="admin-match" title="Match">
-        <p className="text-muted">The demo match has not started. Check that the worker is running.</p>
+        <p className="text-muted">This match has not started. Check that the worker is running.</p>
       </Section>
     );
   }
@@ -102,7 +103,7 @@ function MatchSection({ overview }: { overview: AdminOverview }) {
             ? `The server says: ${simulate.data.status}.`
             : simulate.isError
               ? simulate.error.message
-              : 'The demo match always runs, so this only confirms it.'}
+              : 'Every match always runs, so this only confirms it.'}
         </p>
       </div>
     </Section>
@@ -193,8 +194,8 @@ function ChatRow({ message }: { message: AdminChatMessage }) {
   );
 }
 
-function ChatSection({ chat }: { chat: AdminOverview['chat'] }) {
-  const messages = useAdminChat(MATCH_ID);
+function ChatSection({ matchId, chat }: { matchId: string; chat: AdminOverview['chat'] }) {
+  const messages = useAdminChat(matchId);
   return (
     <Section id="admin-chat" title="Chat moderation">
       <dl className="grid grid-cols-3 gap-4">
@@ -222,8 +223,40 @@ function ChatSection({ chat }: { chat: AdminOverview['chat'] }) {
   );
 }
 
+/** Which match the page is about. Hidden when there is only one. */
+function MatchPicker({ matchId, onPick }: { matchId: string; onPick: (id: string) => void }) {
+  const { data } = useMatches(30_000);
+  if (!data || data.matches.length < 2) return null;
+  return (
+    <label className="flex flex-col gap-1 text-sm font-medium">
+      Match to manage
+      <select
+        value={matchId}
+        onChange={(e) => onPick(e.target.value)}
+        className="min-h-11 rounded-sm border border-muted/50 bg-white px-3 text-base sm:self-start"
+      >
+        {data.matches.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Dashboard() {
-  const overview = useAdminOverview();
+  const [matchId, setMatchId] = useState(FIRST_MATCH);
+  return (
+    <>
+      <MatchPicker matchId={matchId} onPick={setMatchId} />
+      <MatchDashboard key={matchId} matchId={matchId} />
+    </>
+  );
+}
+
+function MatchDashboard({ matchId }: { matchId: string }) {
+  const overview = useAdminOverview(matchId);
   if (overview.isPending) {
     return (
       <div role="status" aria-label="Loading the admin page" className="flex flex-col gap-4">
@@ -239,7 +272,7 @@ function Dashboard() {
   const { data } = overview;
   return (
     <div className="flex flex-col gap-4">
-      <MatchSection overview={data} />
+      <MatchSection matchId={matchId} overview={data} />
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <div className="flex flex-col gap-4">
           <AiSection ai={data.ai} />
@@ -250,7 +283,7 @@ function Dashboard() {
             </dl>
           </Section>
         </div>
-        <ChatSection chat={data.chat} />
+        <ChatSection matchId={matchId} chat={data.chat} />
       </div>
     </div>
   );
@@ -261,7 +294,7 @@ function NotAdmin() {
     <div className="flex flex-col items-start gap-3 rounded-md border border-rule bg-white p-4">
       <p>This page is for admins. Your account is a fan account.</p>
       <Link to="/" className="flex min-h-11 items-center font-semibold underline underline-offset-2">
-        Go to the match
+        See the live matches
       </Link>
     </div>
   );
@@ -286,7 +319,7 @@ export function AdminScreen() {
           <div className="flex flex-col gap-4">
             <AuthForm intro="Log in with the admin account to see this page." />
             <Link to="/" className="flex min-h-11 items-center underline underline-offset-2">
-              Back to the match
+              Back to the matches
             </Link>
           </div>
         ) : user.role !== 'admin' ? (

@@ -16,8 +16,15 @@ function Row({ entry, isMe }: { entry: LeaderboardEntry; isMe: boolean }) {
   );
 }
 
+interface LeaderboardProps {
+  matchId: string;
+  currentLoop: number | undefined;
+  /** Who won the last match's board, in one line. */
+  lastWinner?: string | null;
+}
+
 /** Points for this match's predictions. Refreshed after each over by the match screen. */
-export function Leaderboard({ matchId, currentLoop }: { matchId: string; currentLoop: number | undefined }) {
+export function Leaderboard({ matchId, currentLoop, lastWinner = null }: LeaderboardProps) {
   const { data, isPending, isError, refetch } = useLeaderboard(matchId);
 
   if (isPending) {
@@ -40,6 +47,12 @@ export function Leaderboard({ matchId, currentLoop }: { matchId: string; current
       <h2 id="leaderboard-title" className="text-lg font-semibold">
         Leaderboard
       </h2>
+      {lastWinner && (
+        <p className="rounded-sm border-l-4 border-boundary bg-white px-3 py-2 text-sm font-medium">
+          <span aria-hidden="true">🏆 </span>
+          {`${lastWinner}.`}
+        </p>
+      )}
       {lastMatch && (
         <p className="text-sm text-muted">From the last match, until this one's first over is scored.</p>
       )}

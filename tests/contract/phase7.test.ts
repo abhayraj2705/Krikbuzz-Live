@@ -1,7 +1,7 @@
 // Phase 7 exit test: fan chat on a running deployment. Set TARGET_URL.
 // It needs no AI key: the listed word is blocked by the word lists alone, and the clean messages pass them.
 import { randomUUID } from 'node:crypto';
-import type { AuthReply, ChatListReply, ChatPostReply } from '@krikbuzz/contracts';
+import type { AuthReply, ChatListReply, ChatPostReply, MatchesReply } from '@krikbuzz/contracts';
 import { expect, it } from 'vitest';
 import WebSocket from 'ws';
 
@@ -84,4 +84,22 @@ it('lets cricket talk through', async () => {
 it('is for signed-in fans only, and checks the text', async () => {
   expect((await post('hello')).status).toBe(401);
   expect((await post('   ', await fan())).status).toBe(400);
+});
+
+it('plays at least three matches at once, each with its own chat', async () => {
+  const { body } = await call<MatchesReply>('GET', '/api/matches');
+  const ids = body.matches.map((m) => m.id);
+  expect(ids).toContain('demo');
+  expect(ids.length).toBeGreaterThanOrEqual(3);
+  const other = ids.find((id) => id !== 'demo')!;
+  const text = `Only here ${randomUUID().slice(0, 8)}`;
+  expect((await call('POST', `/api/matches/${other}/chat`, { text }, await fan())).status).toBe(201);
+  const texts = async (id: string) => (await call<ChatListReply>('GET', `/api/matches/${id}/chat`)).body.messages.map((m) => m.text);
+  expect(await texts(other)).toContain(text);
+  expect(await texts('demo')).not.toContain(text);
+});
+
+it('takes a cheer from a signed-in fan', async () => {
+  expect((await call('POST', '/api/matches/demo/cheers', { cheer: '🔥' }, await fan())).status).toBe(202);
+  expect((await call('POST', '/api/matches/demo/cheers', { cheer: '🔥' })).status).toBe(401);
 });
