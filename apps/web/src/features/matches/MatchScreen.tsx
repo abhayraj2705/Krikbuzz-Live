@@ -20,6 +20,7 @@ import { PredictPanel } from '../predictions/PredictPanel.tsx';
 import { useFinalBoard, winnerLine } from '../predictions/winner.ts';
 import { WinnerCard } from '../predictions/WinnerCard.tsx';
 import { Link } from '../../shared/routing/Link.tsx';
+import { WicketAlerts } from '../push/WicketAlerts.tsx';
 import { addSummary, SUMMARIES_KEY, useSummaries } from '../summary/api.ts';
 import { InningsSummaryCard } from '../summary/InningsSummaryCard.tsx';
 import { SCORECARD_KEY, useMatch, useMatches, useScorecard } from './api.ts';
@@ -214,7 +215,11 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
           <Panel id="feed" selected={tab} className="flex-1">
             <div className="flex items-center justify-between gap-2 px-4">
               <h2 className="hidden font-semibold lg:block">Ball by ball</h2>
-              <Announcer ball={latest} />
+              <div className="ml-auto flex items-start gap-2">
+                <Announcer ball={latest} />
+                {/* A match that has just ended: alerts are for the next one. */}
+                <WicketAlerts matchId={matchId} currentLoop={match ? (match.complete ? match.loop + 1 : match.loop) : undefined} />
+              </div>
             </div>
             <InningsSummaryCard summary={summaries?.summaries[0]} />
             <Feed balls={feed.balls} status={feed.status} active={wide || tab === 'feed'} />

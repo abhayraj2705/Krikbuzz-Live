@@ -10,6 +10,11 @@ describe('getJson', () => {
     await expect(getJson('/api/health')).resolves.toEqual({ status: 'ok' });
   });
 
+  it('gives nothing for 204 No Content, as DELETE answers', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(sendJson('DELETE', '/api/matches/demo/push', { endpoint: 'x' }, 't')).resolves.toBeUndefined();
+  });
+
   it('turns the API error shape into an ApiError', async () => {
     reply(404, { error: { code: 'MATCH_NOT_FOUND', message: 'There is no such match.' } });
     const error = await getJson('/api/matches/x/scorecard').catch((e: unknown) => e);

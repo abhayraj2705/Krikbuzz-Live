@@ -32,6 +32,7 @@ export async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(0, 'NETWORK', 'You seem to be offline.');
   }
   if (!res.ok) throw await readError(res);
+  if (res.status === 204) return undefined as T; // no content, as DELETE answers
   return (await res.json()) as T;
 }
 

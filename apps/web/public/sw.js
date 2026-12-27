@@ -1,6 +1,8 @@
 /*
  * Krikbuzz Live service worker.
  *
+ * Wicket alerts (phase 12): shows each push as a notification, and opens the match when it is tapped.
+ *
  * Offline (phase 8): keeps the app itself, so it opens with no network. The app then shows the last
  * scorecard it saved on the device, with when that was. API replies are not cached here: the app saves the
  * few it needs, and live data must never come from a stale cache while online.
@@ -111,4 +113,44 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') event.respondWith(page(request, event));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(asset(request));
   else event.respondWith(file(request, event));
+});
+
+// ---- Wicket alerts (phase 12)
+
+self.addEventListener('push', (event) => {
+  let data;
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = typeof data.title === 'string' ? data.title : 'Krikbuzz Live';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === 'string' ? data.body : '',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      // One notification per match: a newer wicket replaces the last one instead of piling up.
+      tag: typeof data.tag === 'string' ? data.tag : 'krikbuzz',
+      renotify: true,
+      data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url ?? '/', self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const same = open.find((client) => client.url === url) ?? open[0];
+      if (same) {
+        await same.focus();
+        if (same.url !== url && 'navigate' in same) await same.navigate(url);
+        return;
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
 });
