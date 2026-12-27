@@ -88,6 +88,7 @@ The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_A
 - The leaderboard is per match, and shows the finished match until the next one scores its first over. Its winner is announced about 3 s after the last ball to everyone watching, and stays on the Leaderboard tab until the next match ends. Fans level on points and exact hits share the win.
 - v1 does not simulate free hits, or byes and leg byes off a no-ball.
 
+- Offline, the app opens on the last match list and scorecard it saw on that device, with when that was. It keeps no older balls, chat or leaderboard, since they change too fast to be worth showing old. The app can be installed to a phone's home screen.
 - Passwords need at least 6 characters.
 - Three matches are played at the same time: `demo`, `kol-del` and `blr-hyd`, listed in `FIXTURES` in `packages/cricket/src/teams.ts`. Each has its own feed, chat, predictions and leaderboard. For an admin, `simulate` on any of them answers "already running".
 - Live AI commentary is written for `demo` only, so three matches cost no more than one. The others use the hand-written lines.

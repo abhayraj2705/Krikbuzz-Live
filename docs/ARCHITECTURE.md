@@ -125,9 +125,14 @@ apps/web/src/
     api/backend.ts        where the API is: this origin, or VITE_API_URL when the app is hosted elsewhere
     routing/              usePath, navigate and Link: three pages, so pushState instead of a router library
     realtime/feed-connection.ts  the socket: order, gaps, resets, reconnects
+    offline/saved.ts      the last match list and scorecard, kept on the device with when they arrived
+    offline/service-worker.ts  registers public/sw.js in production builds
     ui/                   Skeleton, ErrorState, accessible tabs and useMediaQuery
   styles/index.css        Tailwind
   test/                   Testing Library setup, and rendering with the app's providers
+apps/web/public/
+  sw.js                   the service worker: keeps the app so it opens offline
+  manifest.webmanifest    name, colours and icons, so the app can be installed
 ```
 
 The next over is worked out from the newest ball, because the match reply is fetched only every 30 s. The leaderboard and the fan's picks are fetched again 3 s after each over ends, which gives the worker time to score it. The timer is keyed on the over's last ball, so the next ball does not cancel it.
@@ -159,6 +164,16 @@ Tested with 50 clients through Caddy for 60 s: p99 latency 53 ms, no gaps or rep
 The match reply names the batting side and the result, which a ball does not carry. So the scoreboard takes its score from the newest ball while it continues the same innings, and the screen fetches the match again when an innings ends. It still polls every 30 s as a safety net.
 
 The feed is not a live region: a ball every 2.5 s would drown a screen reader. One polite status line reads wickets, over ends and the result, and every ball if the fan ticks "Announce every ball".
+
+### Opening with no network
+
+The app opens in airplane mode on the last scorecard it saw, with "You're offline. Last updated …".
+
+- **The data** is saved by the app itself, not by the service worker: each reply of the match list and of a scorecard goes into `localStorage` with the time it arrived (`shared/offline/saved.ts`). Those queries start from the saved copy, marked with its real age so they fetch again at once. A failed fetch keeps the copy on screen, and the banner gives its time.
+- **The app** is kept by `public/sw.js`. The build writes `/asset-list.json`, naming every file in `/assets` (the lazy celebration chunk and the Latin fonts included), and the worker saves them all with `index.html`. Pages are network first, falling back to the saved `index.html`; `/assets/*` are cache first, since their names change with their content. Each page load saves the newest build in the background and drops older builds' files. API calls are never cached by the worker, so live data never comes from a stale copy while online.
+- Registered in production builds only, so development always runs the newest code.
+
+Checked in Chrome: the app was opened once online, then the web server was stopped and the page set offline. On reopening, it showed the saved scorecard with its time.
 
 ## How a ball is bowled
 
