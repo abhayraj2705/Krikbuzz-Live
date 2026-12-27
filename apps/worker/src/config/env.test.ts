@@ -9,7 +9,17 @@ it('fills in defaults', () => {
     redisUrl: null,
     llm: null,
     liveDailyCap: 40_000,
+    push: null,
   });
+});
+
+const PUBLIC = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8';
+const PRIVATE = 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw';
+
+it('turns on wicket alerts with a VAPID key pair and a contact URL', () => {
+  expect(
+    loadConfig({ MONGO_URL: 'x', VAPID_PUBLIC_KEY: PUBLIC, VAPID_PRIVATE_KEY: PRIVATE, VAPID_SUBJECT: 'https://krikbuzz.example' }).push,
+  ).toEqual({ keys: { publicKey: PUBLIC, privateKey: PRIVATE }, subject: 'https://krikbuzz.example' });
 });
 
 it('turns on live commentary when an AI key is set', () => {
@@ -26,6 +36,10 @@ it.each([
   ['a tick that is not a number', { MONGO_URL: 'x', TICK_MS: 'fast' }, /TICK_MS/],
   ['an unknown commentary mode', { MONGO_URL: 'x', COMMENTARY_MODE: 'loud' }, /COMMENTARY_MODE/],
   ['a provider with no key', { MONGO_URL: 'x', AI_PROVIDER: 'deepseek' }, /DEEPSEEK_API_KEY/],
+  ['half a VAPID key pair', { MONGO_URL: 'x', VAPID_PUBLIC_KEY: PUBLIC, VAPID_SUBJECT: 'https://a.example' }, /VAPID/],
+  ['VAPID keys with no contact', { MONGO_URL: 'x', VAPID_PUBLIC_KEY: PUBLIC, VAPID_PRIVATE_KEY: PRIVATE }, /VAPID_SUBJECT/],
+  ['a VAPID contact that is not mailto: or https:', { MONGO_URL: 'x', VAPID_PUBLIC_KEY: PUBLIC, VAPID_PRIVATE_KEY: PRIVATE, VAPID_SUBJECT: 'me' }, /VAPID_SUBJECT/],
+  ['a malformed VAPID key', { MONGO_URL: 'x', VAPID_PUBLIC_KEY: 'abc', VAPID_PRIVATE_KEY: PRIVATE, VAPID_SUBJECT: 'https://a.example' }, /VAPID_PUBLIC_KEY/],
 ])('refuses to start with %s', (_label, env, message) => {
   expect(() => loadConfig(env)).toThrow(message);
 });

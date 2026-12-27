@@ -15,7 +15,14 @@ it('fills in defaults', () => {
     askDailyCap: 20_000,
     moderationDailyCap: 20_000,
     corsOrigins: [],
+    vapidPublicKey: null,
   });
+});
+
+it('reads the VAPID public key that wicket alerts subscribe with', () => {
+  const key = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8';
+  expect(loadConfig({ ...valid, VAPID_PUBLIC_KEY: key }).vapidPublicKey).toBe(key);
+  expect(() => loadConfig({ ...valid, VAPID_PUBLIC_KEY: 'not-a-key' })).toThrow(/VAPID_PUBLIC_KEY/);
 });
 
 it('reads the AI provider for Ask', () => {

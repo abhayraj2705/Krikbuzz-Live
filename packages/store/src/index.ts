@@ -108,6 +108,24 @@ export interface SummaryDoc extends InningsHighlights {
   expiresAt: Date;
 }
 
+/**
+ * A browser that wants wicket alerts for one match: one loop, so an endless match never becomes spam. The
+ * worker claims each wicket by moving lastWicketSeq before sending, so a wicket is pushed at most once.
+ */
+export interface PushSubscriptionDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  matchId: string;
+  loop: number;
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  /** seq of the last wicket pushed to it. */
+  lastWicketSeq: number;
+  createdAt: Date;
+  /** A backstop: alerts stop when the loop ends, or at this time at the latest. */
+  expiresAt: Date;
+}
+
 export const summaryId = (matchId: string, loop: number, innings: number) => `${matchId}:${loop}:${innings}`;
 
 /** A stored summary as the API and the WebSocket send it. */
@@ -130,13 +148,14 @@ export const collections = (db: Db) => ({
   predictions: db.collection<PredictionDoc>('predictions'),
   messages: db.collection<MessageDoc>('messages'),
   summaries: db.collection<SummaryDoc>('summaries'),
+  pushSubscriptions: db.collection<PushSubscriptionDoc>('push_subscriptions'),
 });
 
 /** Fields stored for housekeeping that the API never returns. */
 export const BALL_PROJECTION = { _id: 0, expiresAt: 0 } as const;
 
 export async function ensureIndexes(db: Db): Promise<void> {
-  const { balls, overs, predictions, messages, summaries } = collections(db);
+  const { balls, overs, predictions, messages, summaries, pushSubscriptions } = collections(db);
   await Promise.all([
     balls.createIndex({ matchId: 1, seq: 1 }, { unique: true }),
     balls.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
@@ -156,6 +175,11 @@ export async function ensureIndexes(db: Db): Promise<void> {
     // A match's newest summaries.
     summaries.createIndex({ matchId: 1, loop: -1, innings: -1 }),
     summaries.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    // One subscription per browser per match; the worker finds a wicket's subscribers by match and loop.
+    pushSubscriptions.createIndex({ matchId: 1, endpoint: 1 }, { unique: true }),
+    pushSubscriptions.createIndex({ matchId: 1, loop: 1 }),
+    pushSubscriptions.createIndex({ userId: 1, matchId: 1 }),
+    pushSubscriptions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }
 

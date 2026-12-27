@@ -33,6 +33,7 @@ it('answers the preflight for an allowed origin, with the token and JSON headers
   expect(res.status).toBe(204);
   expect(res.headers.get('access-control-allow-origin')).toBe(APP);
   expect(res.headers.get('access-control-allow-methods')).toContain('POST');
+  expect(res.headers.get('access-control-allow-methods')).toContain('DELETE'); // turning wicket alerts off
   expect(res.headers.get('access-control-allow-headers')).toBe('authorization, content-type');
   expect(res.headers.get('access-control-allow-credentials')).toBeNull();
 });

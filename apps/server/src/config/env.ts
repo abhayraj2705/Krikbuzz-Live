@@ -26,12 +26,14 @@ const Env = z.object({
         }),
       ),
     ),
+  /** The public half of the worker's VAPID key pair. Without it, wicket alerts are off. */
+  VAPID_PUBLIC_KEY: z.string().regex(/^[A-Za-z0-9_-]{87}$/, 'a 65-byte P-256 public key, base64url').optional(),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = Env.safeParse(env);
   if (!parsed.success) throw new Error(`Bad environment:\n${z.prettifyError(parsed.error)}`);
-  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW, ASK_DAILY_CAP: askDailyCap, MODERATION_DAILY_CAP: moderationDailyCap, CORS_ORIGINS } =
+  const { PORT, MONGO_URL, MONGO_DB, JWT_SECRET, REDIS_URL, PREDICTION_WINDOW, ASK_DAILY_CAP: askDailyCap, MODERATION_DAILY_CAP: moderationDailyCap, CORS_ORIGINS, VAPID_PUBLIC_KEY } =
     parsed.data;
   return {
     port: PORT,
@@ -45,5 +47,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     askDailyCap,
     moderationDailyCap,
     corsOrigins: CORS_ORIGINS,
+    vapidPublicKey: VAPID_PUBLIC_KEY ?? null,
   };
 }

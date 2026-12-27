@@ -7,6 +7,8 @@ import { createLiveCommentary } from './commentary/live-commentary.ts';
 import { loadConfig } from './config/env.ts';
 import { MatchWorker } from './match/match-worker.ts';
 import { createOverScorer } from './predictions/over-scorer.ts';
+import { createPushSender } from './push/web-push.ts';
+import { createWicketPush } from './push/wicket-push.ts';
 import { createRedisPublisher } from './publish/redis-publisher.ts';
 import { runForever } from './scheduler/tick-loop.ts';
 import { createInningsSummaries } from './summary/innings-summary.ts';
@@ -34,6 +36,15 @@ const live =
 if (live) console.log(`Live commentary from ${config.llm!.provider} (${config.llm!.model})`);
 else if (config.llm) console.warn('Live commentary needs REDIS_URL to reach the hubs: using the line bank only');
 else console.log('Commentary from the line bank only');
+const wicketPush = config.push
+  ? createWicketPush({
+      db: store.db,
+      send: createPushSender({ ...config.push, now: Date.now }),
+      now: Date.now,
+      log: (message, error) => console.error(message, error ?? ''),
+    })
+  : null;
+console.log(wicketPush ? 'Wicket alerts are on' : 'Wicket alerts are off: no VAPID keys');
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
 const pause = (ms: number) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {});
@@ -64,6 +75,7 @@ function createMatch({ id, teams }: Fixture) {
     afterBall: (ball, sides) => {
       if (useAi) void live.start(ball, sides);
       summaries.afterBall(ball);
+      wicketPush?.afterBall(ball, sides);
     },
   });
   const scorer = createOverScorer({ db: store.db, matchId: id, now: Date.now });

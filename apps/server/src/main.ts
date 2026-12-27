@@ -35,9 +35,11 @@ const app = createApp({
   moderator,
   broadcast,
   limits,
+  vapidPublicKey: config.vapidPublicKey,
   corsOrigins: config.corsOrigins,
   log,
 });
+console.log(config.vapidPublicKey ? 'Wicket alerts are on' : 'Wicket alerts are off: VAPID_PUBLIC_KEY is not set');
 if (config.corsOrigins.length > 0) console.log(`Browsers may call the API from ${config.corsOrigins.join(', ')}`);
 console.log(
   config.llm

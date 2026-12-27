@@ -18,6 +18,8 @@ import { healthRoutes } from './modules/health/health.routes.ts';
 import { matchRoutes } from './modules/matches/matches.routes.ts';
 import { createLeaderboardService } from './modules/predictions/leaderboard.service.ts';
 import { predictionRoutes } from './modules/predictions/predictions.routes.ts';
+import { pushRoutes } from './modules/push/push.routes.ts';
+import { createPushService } from './modules/push/push.service.ts';
 import { createPredictionService, type PredictionWindow } from './modules/predictions/predictions.service.ts';
 import { createMatchService } from './modules/matches/matches.service.ts';
 import { createUserRepository } from './modules/users/user.repository.ts';
@@ -39,6 +41,8 @@ export interface AppDeps {
   broadcast?: Broadcast;
   /** Makes the rate limits for chat, cheers and Ask. In memory by default; shared in Redis with several servers. */
   limits?: RateLimits;
+  /** The VAPID public key browsers subscribe to wicket alerts with. Null or missing: alerts are off. */
+  vapidPublicKey?: string | null;
   /** Web origins allowed to call the API from a browser. None by default: the app is served on the API's origin. */
   corsOrigins?: readonly string[];
   log?: (message: string) => void;
@@ -55,6 +59,7 @@ export function createApp({
   moderator = createModerator({ llm, now, log: (m) => log(m) }),
   broadcast = () => {},
   limits = memoryLimits(now),
+  vapidPublicKey = null,
   corsOrigins = [],
   log = () => {},
 }: AppDeps) {
@@ -78,6 +83,10 @@ export function createApp({
       guards,
     ),
   );
+
+  const push = pushRoutes(createPushService(db, { now }), guards, vapidPublicKey);
+  app.use('/api/push', push.keyRouter);
+  app.use('/api/matches', push.matchRouter);
 
   const asker = createAsker({ llm, log, now, dailyCap: askDailyCap });
   app.use('/api/matches', askRoutes(createAskService(db, asker), guards, limits));
