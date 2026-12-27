@@ -23,6 +23,12 @@ export function createRedisPublisher(url: string, log: (message: string) => void
         log(`Publish of the line for ball ${message.ballSeq} failed: ${error.message}`);
       });
     },
+    /** An event for every hub to send to its fans, such as an innings summary. */
+    publishEvent: (matchId: string, json: string): void => {
+      redis.publish(`events:${matchId}`, json).catch((error: Error) => {
+        log(`Publish of an event for ${matchId} failed: ${error.message}`);
+      });
+    },
     close: () => redis.quit().then(() => undefined, () => redis.disconnect()),
   };
 }

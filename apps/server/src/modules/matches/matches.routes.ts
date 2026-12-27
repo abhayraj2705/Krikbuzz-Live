@@ -23,6 +23,10 @@ export function matchRoutes(matches: MatchService, guards: AuthGuards) {
     res.json(await matches.scorecard(req.params.id));
   });
 
+  router.get('/:id/summaries', async (req, res) => {
+    res.json(await matches.summaries(req.params.id));
+  });
+
   router.post('/:id/simulate', ...guards.requireAdmin, (req: Request<{ id: string }>, res) => {
     // Every fixture always runs. This must never pause or reset one.
     const { id } = req.params;

@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createCommentator, createLlmClient } from '@krikbuzz/ai';
+import { createCommentator, createLlmClient, createSummaryWriter } from '@krikbuzz/ai';
 import { type Fixture, FIXTURES, seededRng, simulate } from '@krikbuzz/cricket';
 import { connect } from '@krikbuzz/store';
 import { createLiveCommentary } from './commentary/live-commentary.ts';
@@ -9,17 +9,20 @@ import { MatchWorker } from './match/match-worker.ts';
 import { createOverScorer } from './predictions/over-scorer.ts';
 import { createRedisPublisher } from './publish/redis-publisher.ts';
 import { runForever } from './scheduler/tick-loop.ts';
+import { createInningsSummaries } from './summary/innings-summary.ts';
 
 const config = loadConfig(process.env);
 const store = await connect(config.mongoUrl, config.mongoDb);
 const publisher = config.redisUrl ? createRedisPublisher(config.redisUrl, (m) => console.error(m)) : null;
 if (!publisher) console.warn('REDIS_URL is not set: hubs will find balls by polling MongoDB');
+// One client for the worker's AI: live lines for the demo, and every match's innings summaries.
+const llm = config.llm && createLlmClient(config.llm);
 const live =
-  config.llm && publisher
+  llm && publisher
     ? createLiveCommentary({
         db: store.db,
         commentator: createCommentator({
-          llm: createLlmClient(config.llm),
+          llm,
           now: Date.now,
           dailyCap: config.liveDailyCap,
           log: (m) => console.warn(m),
@@ -38,6 +41,14 @@ const pause = (ms: number) => sleep(ms, undefined, { signal: stop.signal }).catc
 /** One match: its own worker, scorer and clock, so a slow or failing match never holds up another. */
 function createMatch({ id, teams }: Fixture) {
   const rng = seededRng(randomInt(2 ** 31));
+  // Two AI calls a match, so every match gets AI wording. Without a key, or past a failure, the template.
+  const summaries = createInningsSummaries({
+    db: store.db,
+    writer: createSummaryWriter({ llm, roster: teams.flatMap((t) => t.players.map((p) => p.name)), log: (m) => console.warn(`[${id}] ${m}`) }),
+    publish: publisher?.publishEvent,
+    now: Date.now,
+    log: (message, error) => console.error(`[${id}] ${message}`, error ?? ''),
+  });
   // The AI writes for the demo only. Every match would use up the daily cap three times as fast, and leave
   // the demo on bank lines for most of the day.
   const useAi = live && id === 'demo';
@@ -50,19 +61,23 @@ function createMatch({ id, teams }: Fixture) {
     now: Date.now,
     log: (message, error) => console.error(`[${id}] ${message}`, error ?? ''),
     publish: publisher?.publish,
-    afterBall: useAi ? (ball, sides) => void live.start(ball, sides) : undefined,
+    afterBall: (ball, sides) => {
+      if (useAi) void live.start(ball, sides);
+      summaries.afterBall(ball);
+    },
   });
   const scorer = createOverScorer({ db: store.db, matchId: id, now: Date.now });
   /** Scoring runs after the ball is stored and published, so it never delays the feed. A failure waits for the next ball. */
   const score = () => scorer.sweep().catch((error: unknown) => console.error(`[${id}] Scoring failed`, error));
-  return { worker, score };
+  return { id, worker, score, summaries };
 }
 
 const matches = FIXTURES.map(createMatch);
 // One after another, so matches created now are stored, and so listed, in fixture order.
-for (const { worker, score } of matches) {
+for (const { id, worker, score, summaries } of matches) {
   await worker.recover().catch((error: unknown) => console.error('Start-up recovery failed; the first tick retries', error));
   await score(); // overs a previous run left unscored
+  void summaries.backfill(id); // innings a previous run ended without a summary
 }
 
 console.log(`${matches.length} matches, each with a ball every ${config.tickMs} ms`);

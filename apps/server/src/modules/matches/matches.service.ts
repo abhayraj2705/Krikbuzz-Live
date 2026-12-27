@@ -1,6 +1,6 @@
-import type { BallMessage, MatchListItem, ScorecardReply } from '@krikbuzz/contracts';
+import type { BallMessage, MatchListItem, ScorecardReply, SummariesReply } from '@krikbuzz/contracts';
 import { matchSummary, scorecard } from '@krikbuzz/cricket';
-import { BALL_PROJECTION, type Ball, collections } from '@krikbuzz/store';
+import { BALL_PROJECTION, type Ball, collections, summaryReply } from '@krikbuzz/store';
 import type { Db } from 'mongodb';
 import { notFound } from '../../common/http-error.ts';
 
@@ -12,12 +12,14 @@ void ballMatchesContract;
 
 /** The most balls one reply can hold. The replay window is about 750. */
 const MAX_BALLS = 2000;
+/** Summaries in one reply: both innings of this match and the last. */
+const MAX_SUMMARIES = 4;
 
 export type MatchService = ReturnType<typeof createMatchService>;
 
 /** Read-only views of matches. The worker is the only writer. */
 export function createMatchService(db: Db) {
-  const { matches, balls } = collections(db);
+  const { matches, balls, summaries } = collections(db);
 
   async function liveMatch(id: string) {
     const match = await matches.findOne({ _id: id });
@@ -56,6 +58,15 @@ export function createMatchService(db: Db) {
     async scorecard(id: string): Promise<ScorecardReply> {
       const match = await liveMatch(id);
       return { matchId: match._id, lastSeq: match.lastSeq, ...scorecard(match.state) };
+    },
+
+    /** The newest innings summaries, newest first: this match's finished innings, then the last match's. */
+    async summaries(id: string): Promise<SummariesReply> {
+      const match = await liveMatch(id);
+      const found = await summaries
+        .find({ matchId: match._id, loop: { $gte: match.loop - 1 } }, { sort: { loop: -1, innings: -1 }, limit: MAX_SUMMARIES })
+        .toArray();
+      return { summaries: found.map(summaryReply) };
     },
   };
 }
