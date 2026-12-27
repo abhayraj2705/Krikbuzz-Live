@@ -115,6 +115,9 @@ apps/web/src/
       Cheers.tsx          the cheer buttons, and cheers floating up the chat
       ChatPanel.tsx       the messages, following new ones while at the bottom, and a box to post; a blocked message stays in the box to rephrase
       api.ts              the chat query, the send mutation, and adding or removing a message in the cache once
+    summary/
+      api.ts              the summaries query, and adding or replacing one from the socket
+      InningsSummaryCard.tsx  the newest finished innings in three lines, above the feed; hidden per innings on request
     predictions/
       next-over.ts        which over to predict and when it closes, from the newest ball
       PredictPanel.tsx    three one-tap choices, the locked pick and recent results
@@ -226,6 +229,17 @@ With an AI key and `COMMENTARY_MODE=live`, the worker then asks for a better lin
 5. The hub writes the line into the ball in its ring, and sends a `commentary` message to clients that already have the ball. Clients still catching up get the new line inside the ball. If the line comes before the hub holds its ball (the ball's Redis message was lost and a read from MongoDB is under way), the hub keeps the line and puts it into the ball when it appends it.
 
 A slow, failed, blank or rejected reply changes nothing: the bank line stays.
+
+## How an innings is summarised
+
+When a ball ends an innings, the worker writes its summary beside the tick loop, so the next ball is never late.
+
+1. It reads the loop's stored balls and folds them with the engine, the same way recovery does. `inningsHighlights` (in `packages/cricket`) picks the top batter (most runs, then fewest balls), the best bowler (most wickets, then fewest runs; with no wickets, the most economical who bowled an over) and the costliest over (most team runs, then the earlier over). Every figure is read from that state or those balls, never estimated.
+2. It stores the template summary at once, `{matchId}:{loop}:{innings}` as its `_id`, with `$setOnInsert`, so asking twice writes once. It publishes it on `events:<matchId>` for every hub.
+3. It asks the AI to reword the three template lines (JSON mode, 8 s timeout). Each line it returns must keep exactly the template's numbers, add no figure in words ("fifty", "maiden"), name the same player and no other, and stay under 160 characters. A line that fails keeps its template line. If any line passed, the summary is updated, guarded on still being the template, and published again.
+4. On start-up the worker writes any summary a crash left unwritten, for the current and the previous loop.
+
+The property test in `highlights.test.ts` checks the picks against a tally made straight from the balls over 40 simulated matches. `tests/integration/summary.test.ts` bowls a whole innings with the real worker and MongoDB, then checks the stored summary against the stored balls, with the AI failing, and with it rewording.
 
 ## How Ask answers
 

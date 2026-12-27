@@ -1,4 +1,12 @@
-import type { BallMessage, ChatEvent, ChatRetractedEvent, CheerEvent, CommentaryMessage, ResetMessage } from '@krikbuzz/contracts';
+import type {
+  BallMessage,
+  ChatEvent,
+  ChatRetractedEvent,
+  CheerEvent,
+  CommentaryMessage,
+  ResetMessage,
+  SummaryEvent,
+} from '@krikbuzz/contracts';
 
 /** connecting: the first attempt. live: open. reconnecting: trying again. offline: the browser has no network. */
 export type FeedStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
@@ -22,6 +30,8 @@ export interface FeedListener {
   onChatRetracted?(event: ChatRetractedEvent): void;
   /** A fan just cheered. Never stored or replayed. */
   onCheer?(event: CheerEvent): void;
+  /** A finished innings' summary, or a better wording of one already sent. */
+  onSummary?(event: SummaryEvent): void;
   onStatus(status: FeedStatus): void;
 }
 
@@ -157,6 +167,14 @@ export class FeedConnection {
     else if (type === 'chat') this.#onChat(message as ChatEvent);
     else if (type === 'chat_retracted') this.#onChatRetracted(message as ChatRetractedEvent);
     else if (type === 'cheer') this.#o.listener.onCheer?.(message as CheerEvent);
+    else if (type === 'summary') this.#onSummary(message as SummaryEvent);
+  }
+
+  #onSummary(event: SummaryEvent) {
+    const s = event.summary as Partial<SummaryEvent['summary']> | undefined;
+    if (typeof s?.matchId !== 'string' || typeof s.loop !== 'number' || typeof s.innings !== 'number') return;
+    if (!Array.isArray(s.lines) || !s.lines.every((l) => typeof l === 'string') || !Array.isArray(s.highlights)) return;
+    this.#o.listener.onSummary?.(event);
   }
 
   #onChat(event: ChatEvent) {

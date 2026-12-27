@@ -51,7 +51,9 @@ beforeEach(() => {
         ? makeScorecard()
         : path.includes('/chat')
           ? { messages: [] }
-          : { matches };
+          : path.includes('/summaries')
+            ? { summaries: [] }
+            : { matches };
     return Promise.resolve(new Response(JSON.stringify(body)));
   });
 });

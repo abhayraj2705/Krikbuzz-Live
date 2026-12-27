@@ -7,6 +7,7 @@ import { renderWithProviders, urlOf } from '../../test/render.tsx';
 import { makeBall } from '../feed/test-balls.ts';
 import { MatchScreen, OPENING_BALLS } from './MatchScreen.tsx';
 import { makeScorecard } from './test-scorecard.ts';
+import { makeSummary } from '../summary/test-summary.ts';
 
 /** Stands in for the browser WebSocket. Each instance is kept so the test can play the server. */
 class FakeWebSocket {
@@ -88,7 +89,9 @@ beforeEach(() => {
         ? makeScorecard({ current: { innings: 1, strikerId: 'p1', nonStrikerId: 'p2', bowlerId: 'q6' } })
         : path.includes('/chat')
           ? { messages: [] }
-          : { matches: [demo] };
+          : path.includes('/summaries')
+            ? { summaries: [] }
+            : { matches: [demo] };
     return Promise.resolve(new Response(JSON.stringify(body)));
   });
 });
@@ -291,6 +294,24 @@ describe('MatchScreen', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Chat' }));
     cheer();
     expect(screen.getByText('🔥')).toBeInTheDocument();
+  });
+
+  it('shows the innings summary when it arrives, and its AI wording in its place', async () => {
+    renderScreen();
+    await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));
+    server.open();
+    const summary = makeSummary();
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'summary', summary }) }));
+    const card = await screen.findByRole('region', { name: 'First innings, match 3' });
+    expect(card).toHaveTextContent(summary.lines[0]!);
+
+    const worded = { ...summary, source: 'ai', lines: ['Menon lit it up: 68 off 41 balls, 4 sixes.', ...summary.lines.slice(1)] };
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'summary', summary: worded }) }));
+    expect(await screen.findByText('Menon lit it up: 68 off 41 balls, 4 sixes.')).toBeInTheDocument();
+    expect(screen.getAllByRole('region', { name: /innings, match/ })).toHaveLength(1);
+    // Another match's summary on the same socket is not shown.
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'summary', summary: { ...summary, matchId: 'other', loop: 9 } }) }));
+    expect(screen.queryByRole('region', { name: 'First innings, match 9' })).toBeNull();
   });
 
   it('says so when there is no such match, with the way to the live ones', async () => {

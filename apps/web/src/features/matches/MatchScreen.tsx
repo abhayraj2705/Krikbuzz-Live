@@ -20,6 +20,8 @@ import { PredictPanel } from '../predictions/PredictPanel.tsx';
 import { useFinalBoard, winnerLine } from '../predictions/winner.ts';
 import { WinnerCard } from '../predictions/WinnerCard.tsx';
 import { Link } from '../../shared/routing/Link.tsx';
+import { addSummary, SUMMARIES_KEY, useSummaries } from '../summary/api.ts';
+import { InningsSummaryCard } from '../summary/InningsSummaryCard.tsx';
 import { SCORECARD_KEY, useMatch, useMatches, useScorecard } from './api.ts';
 import { MatchSwitcher } from './MatchSwitcher.tsx';
 import { Scoreboard } from './Scoreboard.tsx';
@@ -85,7 +87,11 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
     onChatRetracted: ({ matchId: from, id }) => {
       if (from === matchId) removeChatMessage(queryClient, matchId, id);
     },
+    onSummary: ({ summary }) => {
+      if (summary.matchId === matchId) addSummary(queryClient, matchId, summary);
+    },
   });
+  const { data: summaries } = useSummaries(matchId);
   const latest = feed.balls.at(-1) ?? null;
   const { data: card, dataUpdatedAt: cardAt } = useScorecard(matchId);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -114,13 +120,14 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
     if (lastChange !== undefined) void queryClient.invalidateQueries({ queryKey: [SCORECARD_KEY, matchId] });
   }, [lastChange, matchId, queryClient]);
 
-  // Chat has no replay: after a drop, fetch the newest messages again for whatever was missed.
+  // Chat and summaries have no replay: after a drop, fetch them again for whatever was missed.
   const wasDown = useRef(false);
   useEffect(() => {
     if (feed.status === 'reconnecting' || feed.status === 'offline') wasDown.current = true;
     else if (feed.status === 'live' && wasDown.current) {
       wasDown.current = false;
       void queryClient.invalidateQueries({ queryKey: [CHAT_KEY, matchId] });
+      void queryClient.invalidateQueries({ queryKey: [SUMMARIES_KEY, matchId] });
     }
   }, [feed.status, matchId, queryClient]);
 
@@ -209,6 +216,7 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
               <h2 className="hidden font-semibold lg:block">Ball by ball</h2>
               <Announcer ball={latest} />
             </div>
+            <InningsSummaryCard summary={summaries?.summaries[0]} />
             <Feed balls={feed.balls} status={feed.status} active={wide || tab === 'feed'} />
           </Panel>
         </div>

@@ -16,6 +16,7 @@ Every error looks like this:
 | `GET /api/matches` | none | 200 `{matches}` | |
 | `GET /api/matches/:id/balls?since=` | none | 200 `{balls, oldestSeq, truncated?}` | 400, 404 `MATCH_NOT_FOUND` |
 | `GET /api/matches/:id/scorecard` | none | 200, see below | 404 |
+| `GET /api/matches/:id/summaries` | none | 200 `{summaries}`, see Innings summaries | 404 |
 | `POST /api/matches/:id/predictions` `{innings, over, bucket, loop?}` | fan | 201 `{prediction}` | 400, 401, 404, 409 `ALREADY_PREDICTED` or `OVER_LOCKED`, 503 `TRY_AGAIN` |
 | `GET /api/matches/:id/predictions/me` | fan | 200 `{predictions}` | 401, 404 |
 | `GET /api/matches/:id/leaderboard?loop=` | optional | 200 `{loop, leaderboard, me}` | 400, 404 |
@@ -94,6 +95,8 @@ Connect to `/ws?matchId=demo&since=<seq>`. Every message is JSON. A ball is exac
 - A client that cannot keep up (over 1 MB waiting to be sent for 10 s) is dropped. Reconnect to catch up.
 - When an AI line replaces a ball's bank line, clients that already have the ball get `{"type":"commentary","matchId":"demo","ballSeq":n,"text":"…","source":"live"}`. Replace that ball's `commentary` and set its `commentarySource` to `live`. It has no `seq` of its own, so it does not move your last seq. A client that has not had the ball yet gets the new line inside the ball instead. A client that connected without `since` may get the line for the ball that was newest when it joined, which it was never sent: ignore a line for a ball you do not hold. The line may never come: the bank line is a complete answer.
 - Chat is on the same socket. A new message is `{"type":"chat","message":{…}}`, the same object `POST /chat` returns. A message a later check flagged is `{"type":"chat_retracted","matchId":"demo","id":"…"}`: remove it. Neither has a `seq`, and neither is replayed: after a reconnect, fetch `GET /chat` again for what you missed.
+- When an innings ends, `{"type":"summary","summary":{…}}` arrives, the same object `GET /summaries` lists. A few seconds later the same innings may come again with `"source":"ai"`: replace the first. No `seq`, no replay.
+- With two hubs, every hub sends chat, retractions, cheers and summaries to its own clients, so it makes no difference which hub a client is on.
 
 ## Predictions
 
@@ -177,6 +180,28 @@ Every `/api/admin` route is for admins: 401 without a token, 403 `ADMIN_ONLY` fo
 - `POST /api/admin/chat/:messageId/retract`: removes a message for everyone, who get `chat_retracted` on the WebSocket. `removed` is false if it was already removed; nothing is sent again.
 
 The web app's admin page is at `/admin`.
+
+## Innings summaries
+
+`GET /api/matches/:id/summaries` lists the summaries of this match's finished innings and the last match's, newest first, at most four. Each is:
+
+```json
+{
+  "matchId": "demo", "loop": 35, "innings": 1,
+  "battingTeam": { "id": "mum", "name": "Mumbai Monsoons", "shortName": "MUM" },
+  "score": { "runs": 173, "wickets": 3, "legalBalls": 120, "overs": "20.0", "runRate": 8.65, "target": null },
+  "highlights": [
+    { "kind": "batter", "playerId": "p3", "name": "V. Menon", "runs": 68, "balls": 41, "fours": 5, "sixes": 4 },
+    { "kind": "bowler", "playerId": "q9", "name": "K. Iqbal", "wickets": 2, "runs": 24, "overs": "4.0" },
+    { "kind": "over", "over": 18, "runs": 21, "bowlerId": "q7", "bowlerName": "S. Pillai" }
+  ],
+  "lines": ["V. Menon top-scored with 68 off 41 balls, with 4 sixes.", "K. Iqbal took 2 for 24 in 4 overs.", "The 18th over, from S. Pillai, went for 21."],
+  "source": "template",
+  "createdAt": "2026-12-27T10:15:02.000Z"
+}
+```
+
+`highlights` are always the top batter, the best bowler and the costliest over, in that order, with figures from the stored balls. `lines` has one line per highlight. `source` is `ai` when at least one line was reworded by the AI; every line keeps its highlight's figures either way.
 
 ## Scorecard
 

@@ -48,6 +48,7 @@ function setup({ online = true, random = 0.5 } = {}) {
     onCommentary: (c) => lines.push(`${c.ballSeq}:${c.text}`),
     onChat: (c) => chat.push(`chat ${c.message.id}:${c.message.text}`),
     onChatRetracted: (c) => chat.push(`retracted ${c.id}`),
+    onSummary: (e) => chat.push(`summary ${e.summary.loop}/${e.summary.innings}`),
     onStatus: (s) => statuses.push(s),
   };
   const feed = new FeedConnection({
@@ -103,6 +104,20 @@ describe('FeedConnection', () => {
     expect(t.chat).toEqual(['chat m1:Hi', 'retracted m1']);
     expect(t.seen).toEqual([11]);
     expect(t.sockets).toHaveLength(1);
+  });
+
+  it('passes on innings summaries that look whole, which move no seq', () => {
+    const t = setup();
+    t.feed.start(10);
+    t.last().open();
+    const summary = { matchId: 'demo', loop: 3, innings: 1, lines: ['a', 'b', 'c'], highlights: [], source: 'template' };
+    t.last().send({ type: 'summary', summary });
+    t.last().send({ type: 'summary', summary: { ...summary, lines: 'not a list' } });
+    t.last().send({ type: 'summary', summary: { ...summary, loop: '3' } });
+    t.last().send({ type: 'summary' });
+    t.last().send(ball(11));
+    expect(t.chat).toEqual(['summary 3/1']);
+    expect(t.seen).toEqual([11]);
   });
 
   it('ignores live lines before any ball when starting live only', () => {

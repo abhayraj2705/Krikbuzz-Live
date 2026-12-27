@@ -105,6 +105,7 @@ The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_A
 - Passwords need at least 6 characters.
 - Three matches are played at the same time: `demo`, `kol-del` and `blr-hyd`, listed in `FIXTURES` in `packages/cricket/src/teams.ts`. Each has its own feed, chat, predictions and leaderboard. For an admin, `simulate` on any of them answers "already running".
 - Live AI commentary is written for `demo` only, so three matches cost no more than one. The others use the hand-written lines.
+- When an innings ends, every match gets a summary of three highlights: the top batter, the best bowler and the costliest over. The figures come from the stored balls; the AI only rewords them, and a line that changes a figure keeps the plain template line.
 - Admins get an admin page at `/admin`, linked from the header: match health, AI use against the daily caps, accounts, and chat moderation. The web app is the same for everyone else.
 - Ten failed logins for one email within 5 minutes block that email until the 5 minutes end. That count is kept by each of the two hubs, so a guesser spread across both gets up to 20. Chat, cheer and Ask limits are shared in Redis.
 - Two hubs run on one VM to show scale-out. They are not high availability: if the VM stops, both stop.

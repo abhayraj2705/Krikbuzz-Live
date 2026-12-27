@@ -10,14 +10,14 @@ function socketUrl(matchId: string, since: number | null): string {
 }
 
 /**
- * The live ball feed for one match, and its chat events. Starts once `since` is known (undefined means "not yet"):
+ * The live ball feed for one match, and its chat and summary events. Starts once `since` is known (undefined means "not yet"):
  * the last seq already shown, or null for new balls only. Later changes to `since` are ignored,
  * because the connection tracks its own position from then on.
  */
 export function useLiveFeed(
   matchId: string,
   since: number | null | undefined,
-  chat: Pick<FeedListener, 'onChat' | 'onChatRetracted' | 'onCheer'> = {},
+  chat: Pick<FeedListener, 'onChat' | 'onChatRetracted' | 'onCheer' | 'onSummary'> = {},
 ) {
   const [state, dispatch] = useReducer(feedReducer, emptyFeed);
   const ready = since !== undefined;
@@ -26,6 +26,7 @@ export function useLiveFeed(
   const onChat = useEffectEvent<NonNullable<FeedListener['onChat']>>((event) => chat.onChat?.(event));
   const onChatRetracted = useEffectEvent<NonNullable<FeedListener['onChatRetracted']>>((event) => chat.onChatRetracted?.(event));
   const onCheer = useEffectEvent<NonNullable<FeedListener['onCheer']>>((event) => chat.onCheer?.(event));
+  const onSummary = useEffectEvent<NonNullable<FeedListener['onSummary']>>((event) => chat.onSummary?.(event));
 
   useEffect(() => {
     if (!ready) return;
@@ -43,6 +44,7 @@ export function useLiveFeed(
         onChat: (event) => onChat(event),
         onChatRetracted: (event) => onChatRetracted(event),
         onCheer: (event) => onCheer(event),
+        onSummary: (event) => onSummary(event),
         onStatus: (status) => dispatch({ type: 'status', status }),
       },
     });
