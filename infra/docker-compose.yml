@@ -14,8 +14,11 @@ services:
       - caddy-data:/data
     depends_on:
       server: { condition: service_healthy }
+      server-2: { condition: service_healthy }
 
-  server:
+  # Two API and WebSocket hubs on one VM (phase 10), with Caddy sharing connections between them. This shows
+  # scale-out, not high availability: both are on the same machine. Restart them one at a time.
+  server: &server
     build:
       context: ..
       dockerfile: infra/app.Dockerfile
@@ -43,6 +46,8 @@ services:
       interval: 3s
       timeout: 5s
       retries: 20
+
+  server-2: *server
 
   worker:
     build:

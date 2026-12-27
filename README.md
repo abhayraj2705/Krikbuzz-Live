@@ -66,6 +66,19 @@ On a Linux server with Docker, and a domain pointing at it with ports 80 and 443
 
 MongoDB has no public port.
 
+### Updating a running server
+
+There are two API hubs, `server` and `server-2`. Restart them one at a time, so fans always have one to reconnect to:
+
+```bash
+docker compose -f infra/docker-compose.yml build server worker
+docker compose -f infra/docker-compose.yml up -d --no-deps --wait server
+docker compose -f infra/docker-compose.yml up -d --no-deps --wait server-2
+docker compose -f infra/docker-compose.yml up -d --no-deps --wait worker   # only when the worker changed
+```
+
+After a change to `infra/Caddyfile`, reload Caddy: `docker compose -f infra/docker-compose.yml exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+
 ### Web app on another host, such as Vercel
 
 The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_API_URL`.
@@ -93,4 +106,6 @@ The app calls `/api` and `/ws` on its own origin unless it is built with `VITE_A
 - Three matches are played at the same time: `demo`, `kol-del` and `blr-hyd`, listed in `FIXTURES` in `packages/cricket/src/teams.ts`. Each has its own feed, chat, predictions and leaderboard. For an admin, `simulate` on any of them answers "already running".
 - Live AI commentary is written for `demo` only, so three matches cost no more than one. The others use the hand-written lines.
 - Admins get an admin page at `/admin`, linked from the header: match health, AI use against the daily caps, accounts, and chat moderation. The web app is the same for everyone else.
-- Ten failed logins for one email within 5 minutes block that email until the 5 minutes end.
+- Ten failed logins for one email within 5 minutes block that email until the 5 minutes end. That count is kept by each of the two hubs, so a guesser spread across both gets up to 20. Chat, cheer and Ask limits are shared in Redis.
+- Two hubs run on one VM to show scale-out. They are not high availability: if the VM stops, both stop.
+- The admin page's AI use and the daily caps are counted by each hub, so the AI calls a day can reach twice `ASK_DAILY_CAP` and `MODERATION_DAILY_CAP`, and the page shows the hub that answered.

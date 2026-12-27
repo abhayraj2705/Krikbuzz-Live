@@ -1,11 +1,19 @@
 {$SITE_ADDRESS::80} {
-	handle /api/* {
-		reverse_proxy server:3000
-	}
-	handle /ws {
-		reverse_proxy server:3000
+	# Both hubs serve the same API and feed. A fan's requests may land on either: chat and rate limits are
+	# shared through Redis, and every ball comes from MongoDB, so it makes no difference which.
+	@app path /api/* /ws
+	handle @app {
+		reverse_proxy server:3000 server-2:3000 {
+			lb_policy round_robin
+			# A hub that is restarting or down gets no new requests; one that fails a request is skipped
+			# for 10 s, and Caddy tries the other for up to 5 s instead of failing the request.
+			health_uri /api/health
+			health_interval 5s
+			fail_duration 10s
+			lb_try_duration 5s
+		}
 	}
 	handle {
-		respond "Krikbuzz Live: the web app arrives in phase 4."
+		respond "Krikbuzz Live API. The web app is hosted separately."
 	}
 }

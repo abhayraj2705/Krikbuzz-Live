@@ -3,9 +3,11 @@
 What exists today. The full design is in the [implementation plan](../Krikbuzz_Live_Implementation_Plan.md).
 
 ```
-client -> Caddy (HTTPS, one origin) -> server (Express + WebSocket hub) <--- Redis pub/sub <--- worker (one only)
-                                                    |                                              |
-                                                    +---------------> MongoDB <--------------------+
+                                  +-> server   (Express + WebSocket hub) -+
+client -> Caddy (HTTPS) ----------+                                       +<--> Redis pub/sub, rate limits <--- worker (one only)
+          round robin             +-> server-2 (the same image)         -+                                       |
+                                                   |                                                             |
+                                                   +-------------------------> MongoDB <-------------------------+
 ```
 
 - `packages/cricket`: the scoring engine and simulator. No I/O. `applyBall(state, delivery)` is the one definition of scoring, used by the worker, recovery and the tests.
@@ -151,6 +153,17 @@ MongoDB is the truth; Redis only says that a new ball exists. Losing a Redis mes
 4. Each connection has one cursor. Sending moves the cursor forward through the ring, in batches, with no `await` inside the loop. So a client always gets missed balls before live ones, never twice, and a live ball cannot jump ahead of a replay.
 
 Tested with 50 clients through Caddy for 60 s: p99 latency 53 ms, no gaps or repeats. Also tested while clients reconnected about every 8 s, and while Redis, the worker and the server were each restarted.
+
+### Two hubs
+
+Compose runs the server twice, as `server` and `server-2`, and Caddy shares requests and WebSocket connections between them round robin. It checks `/api/health` every 5 s and skips a hub that is down, retrying a request on the other for up to 5 s. Nothing ties a fan to one hub:
+
+- **Balls** already reached every hub through Redis, with MongoDB behind it, so clients on both get identical `seq` lists. A client whose hub stops gets close code 1012, reconnects with its last `seq`, and lands on the other hub, which replays what it missed.
+- **Chat, cheers, retractions and innings summaries** are published on Redis as `events:<matchId>`. Every hub subscribes and sends them to its own clients, including the hub that took the request, so each fan gets each message once. If the publish fails, the hub sends it to its own fans; the others see it when they next fetch the chat.
+- **Rate limits** for chat, cheers and Ask are sliding windows kept in Redis: a sorted set per fan, checked and added to in one Lua script, so two hubs cannot both take the last use. If Redis fails, each hub falls back to its own count.
+- **The chat rechecker** runs on both hubs. Its updates are guarded on the message's state, so a message is never retracted twice, though both hubs may ask the AI about it.
+
+`tests/integration/two-hubs.test.ts` runs two full servers against one MongoDB and the real Redis. Clients on both get the same balls, chat posted to one reaches both, the sixth message gets 429 whichever hub it lands on, and stopping a hub loses no balls for its clients. Through Caddy on the Compose stack, the contract tests pass with both hubs up and with one stopped.
 
 ### The client side of the feed
 
