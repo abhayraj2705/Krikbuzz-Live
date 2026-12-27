@@ -2,6 +2,7 @@ import { createAsker, createModerator, type LlmClient, type Moderator } from '@k
 import express from 'express';
 import type { Db } from 'mongodb';
 import { createAuthGuards } from './middleware/auth.ts';
+import { memoryLimits, type RateLimits } from './common/rate-limit.ts';
 import { cors } from './middleware/cors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { adminRoutes } from './modules/admin/admin.routes.ts';
@@ -36,6 +37,8 @@ export interface AppDeps {
   moderator?: Moderator;
   /** Sends a message to a match's connected fans. Defaults to nobody, for tests that only use HTTP. */
   broadcast?: Broadcast;
+  /** Makes the rate limits for chat, cheers and Ask. In memory by default; shared in Redis with several servers. */
+  limits?: RateLimits;
   /** Web origins allowed to call the API from a browser. None by default: the app is served on the API's origin. */
   corsOrigins?: readonly string[];
   log?: (message: string) => void;
@@ -51,6 +54,7 @@ export function createApp({
   askDailyCap,
   moderator = createModerator({ llm, now, log: (m) => log(m) }),
   broadcast = () => {},
+  limits = memoryLimits(now),
   corsOrigins = [],
   log = () => {},
 }: AppDeps) {
@@ -76,8 +80,8 @@ export function createApp({
   );
 
   const asker = createAsker({ llm, log, now, dailyCap: askDailyCap });
-  app.use('/api/matches', askRoutes(createAskService(db, asker), guards, now));
-  app.use('/api/matches', chatRoutes(createChatService(db, { moderator, now, broadcast }), guards, now));
+  app.use('/api/matches', askRoutes(createAskService(db, asker), guards, limits));
+  app.use('/api/matches', chatRoutes(createChatService(db, { moderator, now, broadcast }), guards, limits));
   app.use(
     '/api/admin',
     adminRoutes(

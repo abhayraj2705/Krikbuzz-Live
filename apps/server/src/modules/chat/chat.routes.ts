@@ -10,7 +10,7 @@ import {
 } from '@krikbuzz/contracts';
 import { type Request, Router } from 'express';
 import { HttpError } from '../../common/http-error.ts';
-import { createSlidingRateLimit } from '../../common/rate-limit.ts';
+import type { RateLimits } from '../../common/rate-limit.ts';
 import { validate } from '../../common/validate.ts';
 import type { AuthGuards } from '../../middleware/auth.ts';
 import type { ChatService } from './chat.service.ts';
@@ -22,11 +22,11 @@ type MatchRequest = Request<{ id: string }>;
  * auth, rate limit, word lists, AI, save, broadcast. A blocked message still counts against the limit, so the
  * limit also caps how often one fan can make us call the AI.
  */
-export function chatRoutes(service: ChatService, guards: AuthGuards, now: () => number) {
+export function chatRoutes(service: ChatService, guards: AuthGuards, limits: RateLimits) {
   const router = Router();
-  const limit = createSlidingRateLimit({ max: CHAT_MESSAGES_PER_WINDOW, windowMs: CHAT_WINDOW_MS, now });
+  const limit = limits({ name: 'chat', max: CHAT_MESSAGES_PER_WINDOW, windowMs: CHAT_WINDOW_MS });
   // Apart from the message limit, so cheering a six never stops a fan from talking.
-  const cheerLimit = createSlidingRateLimit({ max: CHEERS_PER_WINDOW, windowMs: CHAT_WINDOW_MS, now });
+  const cheerLimit = limits({ name: 'cheers', max: CHEERS_PER_WINDOW, windowMs: CHAT_WINDOW_MS });
 
   router.get('/:id/chat', async (req: MatchRequest, res) => {
     const reply: ChatListReply = { messages: await service.list(req.params.id) };
@@ -35,7 +35,7 @@ export function chatRoutes(service: ChatService, guards: AuthGuards, now: () => 
 
   router.post('/:id/chat', guards.requireUser, async (req: MatchRequest, res) => {
     const { text } = validate(ChatBody, req.body);
-    if (!limit.take(res.locals.user!._id.toHexString())) {
+    if (!(await limit.take(res.locals.user!._id.toHexString()))) {
       throw new HttpError(
         429,
         'TOO_MANY_MESSAGES',
@@ -48,7 +48,7 @@ export function chatRoutes(service: ChatService, guards: AuthGuards, now: () => 
 
   router.post('/:id/cheers', guards.requireUser, async (req: MatchRequest, res) => {
     const { cheer } = validate(CheerBody, req.body);
-    if (!cheerLimit.take(res.locals.user!._id.toHexString())) {
+    if (!(await cheerLimit.take(res.locals.user!._id.toHexString()))) {
       throw new HttpError(429, 'TOO_MANY_CHEERS', 'Easy! Give the next cheer a moment.');
     }
     await service.cheer(req.params.id, cheer);
