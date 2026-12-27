@@ -20,6 +20,7 @@ import { PredictPanel } from '../predictions/PredictPanel.tsx';
 import { useFinalBoard, winnerLine } from '../predictions/winner.ts';
 import { WinnerCard } from '../predictions/WinnerCard.tsx';
 import { Link } from '../../shared/routing/Link.tsx';
+import { ScorecardPanel } from '../scorecard/ScorecardPanel.tsx';
 import { WicketAlerts } from '../push/WicketAlerts.tsx';
 import { addSummary, SUMMARIES_KEY, useSummaries } from '../summary/api.ts';
 import { InningsSummaryCard } from '../summary/InningsSummaryCard.tsx';
@@ -41,6 +42,7 @@ const BADGE_RANKS = 3;
 
 const TABS = [
   { id: 'feed', label: 'Feed' },
+  { id: 'scorecard', label: 'Scorecard' },
   { id: 'predict', label: 'Predict' },
   { id: 'chat', label: 'Chat' },
   { id: 'ask', label: 'Ask' },
@@ -48,14 +50,22 @@ const TABS = [
 ];
 const PREFIX = 'match';
 
-/** A tab's panel on a phone. On a wide screen every panel shows at once, so the class ignores the tab. */
-function Panel({ id, selected, className, children }: { id: string; selected: string; className: string; children: ReactNode }) {
+interface PanelProps {
+  id: string;
+  selected: string;
+  className: string;
+  wideHidden?: boolean;
+  children: ReactNode;
+}
+
+/** A tab's panel on a phone. On a wide screen a panel shows whatever the tab, unless `wideHidden`. */
+function Panel({ id, selected, className, wideHidden = false, children }: PanelProps) {
   return (
     <div
       id={panelId(PREFIX, id)}
       role="tabpanel"
       aria-labelledby={tabId(PREFIX, id)}
-      className={`${id === selected ? 'flex' : 'hidden'} relative min-h-0 flex-col lg:flex ${className}`}
+      className={`${id === selected ? 'flex' : 'hidden'} relative min-h-0 flex-col ${wideHidden ? 'lg:hidden' : 'lg:flex'} ${className}`}
     >
       {children}
     </div>
@@ -63,8 +73,8 @@ function Panel({ id, selected, className, children }: { id: string; selected: st
 }
 
 /**
- * Scoreboard on top. On a phone, tabs for the feed, predictions, chat, Ask and the leaderboard; on a wide
- * screen, the feed with the others beside it.
+ * Scoreboard on top. On a phone, tabs for the feed, scorecard, predictions, chat, Ask and the leaderboard; on
+ * a wide screen, the feed or the scorecard, with the others beside it.
  */
 export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }: { matchId: string; refreshDelayMs?: number }) {
   const queryClient = useQueryClient();
@@ -200,21 +210,40 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
       {/* Offline, the newer of the last live ball and the scorecard, which may be a saved copy from an earlier visit. */}
       <ConnectionBanner status={feed.status} lastBallAt={Math.max(feed.lastBallAt ?? 0, cardAt) || null} />
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:gap-8 lg:px-4 lg:pb-4">
-        {/* On a phone the feed's panel is in this column and the others are outside it. The column grows only for
-            the feed: growing beside another panel halves the height, and the board spills over that panel. */}
-        <div className={`flex flex-col lg:min-h-0 lg:flex-1 ${tab === 'feed' ? 'min-h-0 flex-1' : 'flex-none'}`}>
+        {/* On a phone the feed and scorecard panels are in this column and the others are outside it. It grows
+            only for those two: growing beside another panel halves the height, and the board spills over that panel. */}
+        <div className={`flex flex-col lg:min-h-0 lg:flex-1 ${tab === 'feed' || tab === 'scorecard' ? 'min-h-0 flex-1' : 'flex-none'}`}>
           <div className="shrink-0 px-3 pt-1 pb-1 sm:px-4 sm:pb-3 lg:px-0">
             <div ref={boardRef} className="relative overflow-hidden rounded-md bg-board text-chalk">
-              <Scoreboard matchId={matchId} latest={latest} thisOver={currentOver(feed.balls)} balls={feed.balls} compact={tab === 'chat'} />
+              <Scoreboard matchId={matchId} latest={latest} thisOver={currentOver(feed.balls)} balls={feed.balls} compact={tab === 'chat' || tab === 'scorecard'} />
               <Suspense fallback={null}>
                 <Celebration moment={moment} resultText={resultText} anchor={boardRef} />
               </Suspense>
             </div>
           </div>
           <TabList label="Match" tabs={TABS} selected={tab} onSelect={setTab} idPrefix={PREFIX} className="lg:hidden" />
-          <Panel id="feed" selected={tab} className="flex-1">
+          {/* The wide screen's choice for this column. The other panels are always beside it. */}
+          <div role="group" aria-label="Show below the score" className="hidden shrink-0 gap-6 border-b border-rule px-4 lg:mb-2 lg:flex">
+            {[
+              { label: 'Ball by ball', to: 'feed', on: tab !== 'scorecard' },
+              { label: 'Full scorecard', to: 'scorecard', on: tab === 'scorecard' },
+            ].map(({ label, to, on }) => (
+              <button
+                key={to}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setTab(to)}
+                className={`-mb-px min-h-11 border-b-2 font-semibold ${on ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <Panel id="scorecard" selected={tab} wideHidden={tab !== 'scorecard'} className="flex-1 overflow-y-auto px-4 pt-3 pb-6">
+            <ScorecardPanel matchId={matchId} balls={feed.balls} />
+          </Panel>
+          <Panel id="feed" selected={tab} wideHidden={tab === 'scorecard'} className="flex-1">
             <div className="flex items-center justify-between gap-2 px-4">
-              <h2 className="hidden font-semibold lg:block">Ball by ball</h2>
               <div className="ml-auto flex items-start gap-2">
                 <Announcer ball={latest} />
                 {/* A match that has just ended: alerts are for the next one. */}
@@ -222,7 +251,7 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
               </div>
             </div>
             <InningsSummaryCard summary={summaries?.summaries[0]} />
-            <Feed balls={feed.balls} status={feed.status} active={wide || tab === 'feed'} />
+            <Feed balls={feed.balls} status={feed.status} active={tab === 'feed' || (wide && tab !== 'scorecard')} />
           </Panel>
         </div>
         <div className="contents lg:relative lg:flex lg:min-h-0 lg:flex-col lg:divide-y lg:divide-rule lg:overflow-y-auto">

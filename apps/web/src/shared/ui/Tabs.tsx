@@ -38,7 +38,7 @@ export function TabList({ label, tabs, selected, onSelect, idPrefix, className =
   };
 
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={`flex border-b border-rule ${className}`}>
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={`flex shrink-0 overflow-x-auto border-b border-rule [scrollbar-width:none] ${className}`}>
       {tabs.map((tab, i) => {
         const active = tab.id === selected;
         return (
@@ -53,8 +53,12 @@ export function TabList({ label, tabs, selected, onSelect, idPrefix, className =
             aria-selected={active}
             aria-controls={panelId(idPrefix, tab.id)}
             tabIndex={active ? 0 : -1}
-            onClick={() => onSelect(tab.id)}
-            className={`-mb-px min-h-11 flex-1 border-b-2 px-3 text-sm font-semibold focus-visible:-outline-offset-2 ${
+            onClick={(event) => {
+              onSelect(tab.id);
+              // Tabs that do not fit scroll sideways: bring one tapped at the edge fully into view. Missing in jsdom.
+              event.currentTarget.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+            }}
+            className={`-mb-px min-h-11 flex-1 border-b-2 px-3 whitespace-nowrap text-sm font-semibold focus-visible:-outline-offset-2 ${
               active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
             }`}
           >

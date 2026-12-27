@@ -182,6 +182,14 @@ export interface ScorecardBowler {
   noballs: number;
 }
 
+/** What one over brought, for the graphs. The over in progress counts its balls so far. */
+export interface OverStat {
+  /** Counted from 1. */
+  over: number;
+  runs: number;
+  wickets: number;
+}
+
 export interface ScorecardInnings {
   number: number;
   battingTeam: { id: string; name: string };
@@ -193,6 +201,8 @@ export interface ScorecardInnings {
   batting: ScorecardBatter[];
   yetToBat: { id: string; name: string }[];
   bowling: ScorecardBowler[];
+  /** Oldest first. Missing from a card saved on a device by an older version of the app. */
+  overs?: OverStat[];
   fallOfWickets: { wicket: number; runs: number; playerId: string; overs: string; name: string }[];
 }
 

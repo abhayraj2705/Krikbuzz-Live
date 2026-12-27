@@ -45,17 +45,13 @@ function strikerAfter(ball: BallMessage): string {
   return striker;
 }
 
-/**
- * The two batters and the bowler, as of the newest ball. The card is fetched after each wicket and over, not
- * after every ball, so the balls bowled since it are added on top here. Null when the card is from another
- * innings or match than the balls: it is about to be fetched again.
- */
-export function liveCrease(card: ScorecardReply, balls: BallMessage[]): Crease | null {
-  const innings = card.innings.find((i) => i.number === card.current.innings);
-  if (!innings) return null;
-  const latest = balls.at(-1);
-  if (latest && (latest.loop !== card.loop || latest.innings !== card.current.innings) && latest.seq > card.lastSeq) return null;
+type Innings = ScorecardReply['innings'][number];
 
+/**
+ * An innings as of the newest ball. The card is fetched after each wicket and over, not after every ball, so
+ * the balls bowled since it are added on top here.
+ */
+export function foldLive(card: ScorecardReply, innings: Innings, balls: BallMessage[]) {
   const since = balls.filter((b) => b.seq > card.lastSeq && b.loop === card.loop && b.innings === innings.number);
   const players = new Map(card.teams.flatMap((t) => t.players).map((p) => [p.id, p.name]));
   const batters = new Map(innings.batting.map((b) => [b.id, { ...b }]));
@@ -99,6 +95,16 @@ export function liveCrease(card: ScorecardReply, balls: BallMessage[]): Crease |
     strikerId = strikerAfter(ball);
     nonStrikerId = pair.find((id) => id !== strikerId) ?? nonStrikerId;
   }
+  return { since, batters, bowlers, strikerId, nonStrikerId, bowlerId };
+}
+
+/** The two batters and the bowler, as of the newest ball. Null when the card is from another innings or match than the balls: it is about to be fetched again. */
+export function liveCrease(card: ScorecardReply, balls: BallMessage[]): Crease | null {
+  const innings = card.innings.find((i) => i.number === card.current.innings);
+  if (!innings) return null;
+  const latest = balls.at(-1);
+  if (latest && (latest.loop !== card.loop || latest.innings !== card.current.innings) && latest.seq > card.lastSeq) return null;
+  const { batters, bowlers, strikerId, nonStrikerId, bowlerId } = foldLive(card, innings, balls);
 
   const crease = [strikerId, nonStrikerId]
     .map((id) => batters.get(id))

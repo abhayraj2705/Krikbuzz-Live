@@ -23,7 +23,12 @@ interface BallsReply extends ErrorReply {
 interface MatchesReply {
   matches: (ReturnType<typeof matchSummary> & { id: string; teams: unknown[] })[];
 }
-type ScorecardReply = ReturnType<typeof scorecard> & { matchId: string; lastSeq: number };
+type Card = ReturnType<typeof scorecard>;
+type ScorecardReply = Omit<Card, 'innings'> & {
+  matchId: string;
+  lastSeq: number;
+  innings: (Card['innings'][number] & { overs: { over: number; runs: number; wickets: number }[] })[];
+};
 
 const get = async <T = BallsReply>(path: string): Promise<{ status: number; body: T }> => {
   const res = await fetch(base + path);
@@ -137,9 +142,26 @@ describe('GET /api/matches/:id/scorecard', () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({ matchId: 'demo', lastSeq: 20 });
     const balls = (await get('/api/matches/demo/balls?since=0')).body.balls;
-    const { matchId, lastSeq, ...card } = body;
+    const { matchId, lastSeq, ...rest } = body;
+    // The overs come from the balls, not the engine's card. The next test checks them.
+    const innings = rest.innings.map((i) => {
+      const plain: Partial<typeof i> = { ...i };
+      delete plain.overs;
+      return plain;
+    });
+    const card = { ...rest, innings };
     expect([matchId, lastSeq]).toEqual(['demo', 20]);
     expect(card).toEqual(JSON.parse(JSON.stringify(scorecard(fold(newMatch(DEMO_TEAMS, 1), balls)))));
+  });
+
+  it('gives each over its runs and wickets, adding up to the totals', async () => {
+    const { innings } = (await get<ScorecardReply>('/api/matches/demo/scorecard')).body;
+    expect(innings.length).toBeGreaterThan(0);
+    for (const { overs, score } of innings) {
+      expect(overs.map((o) => o.over)).toEqual(Array.from({ length: Math.max(1, Math.ceil(score.legalBalls / 6)) }, (_, i) => i + 1));
+      expect(overs.reduce((sum, o) => sum + o.runs, 0)).toBe(score.runs);
+      expect(overs.reduce((sum, o) => sum + o.wickets, 0)).toBe(score.wickets);
+    }
   });
 
   it('is 404 for an unknown match', async () => {

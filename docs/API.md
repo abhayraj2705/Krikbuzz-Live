@@ -216,4 +216,4 @@ A fan's browser subscribes with the key from `GET /api/push/key`, then sends wha
 
 ## Scorecard
 
-`{matchId, lastSeq, loop, complete, result, teams, current, innings}`. `current` names the striker, non-striker and bowler. Each innings has its `score`, `extras`, batting card, bowling card, fall of wickets and the players yet to bat.
+`{matchId, lastSeq, loop, complete, result, teams, current, innings}`. `current` names the striker, non-striker and bowler. Each innings has its `score`, `extras`, batting card, bowling card, fall of wickets, the players yet to bat, and `overs`: `[{over, runs, wickets}]`, oldest first, for the graphs. The over in progress counts its balls so far.
