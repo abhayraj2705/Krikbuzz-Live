@@ -11,7 +11,7 @@ const text = (data: WebSocket.RawData) => (Array.isArray(data) ? Buffer.concat(d
 import { createApp } from '../../apps/server/src/app.ts';
 import { mongoBallSource } from '../../apps/server/src/realtime/ball-source.ts';
 import { createRealtime, type Realtime } from '../../apps/server/src/realtime/gateway.ts';
-import { subscribeToBalls } from '../../apps/server/src/realtime/redis-subscriber.ts';
+import { subscribeToRedis } from '../../apps/server/src/realtime/redis-subscriber.ts';
 import { MatchWorker } from '../../apps/worker/src/match/match-worker.ts';
 import { createRedisPublisher } from '../../apps/worker/src/publish/redis-publisher.ts';
 
@@ -201,7 +201,7 @@ it('gives 50 clients the same balls', async () => {
 
 it('carries balls through real Redis', async () => {
   const publisher = createRedisPublisher(REDIS_URL, () => {});
-  const subscription = await subscribeToBalls(REDIS_URL, realtime, () => {});
+  const subscription = await subscribeToRedis(REDIS_URL, realtime, () => {});
   try {
     publish = publisher.publish;
     const client = open('matchId=demo');
