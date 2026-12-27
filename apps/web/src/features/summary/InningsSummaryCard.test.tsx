@@ -28,6 +28,19 @@ describe('InningsSummaryCard', () => {
     expect(screen.getByRole('region', { name: 'Second innings, match 3' })).toBeInTheDocument();
   });
 
+  it('folds its lines away on a phone until asked, so the commentary below keeps its room', async () => {
+    render(<InningsSummaryCard summary={makeSummary()} />);
+    const toggle = screen.getByRole('button', { name: 'Show the innings highlights' });
+    const list = screen.getByRole('list');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', list.id);
+    // Folded on a phone only: wide screens have room, so the lines show there whatever the toggle says.
+    expect(list).toHaveClass('hidden', 'lg:flex');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(list).not.toHaveClass('hidden');
+  });
+
   it('shows nothing before any innings has ended', () => {
     const { container } = render(<InningsSummaryCard summary={undefined} />);
     expect(container).toBeEmptyDOMElement();
