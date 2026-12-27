@@ -8,6 +8,8 @@ export default tseslint.config(
   js.configs.recommended,
   // Run by mongosh, which provides these globals.
   { files: ['infra/mongo-users.js'], languageOptions: { globals: { db: 'readonly', process: 'readonly' } } },
+  // Small Node scripts, run by hand.
+  { files: ['apps/*/scripts/*.mjs'], languageOptions: { globals: { console: 'readonly', process: 'readonly' } } },
   // The service worker is plain JavaScript run by the browser, with a worker's globals.
   {
     files: ['apps/web/public/sw.js'],
