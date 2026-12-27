@@ -2,6 +2,7 @@ import type { BallMessage, LeaderboardEntry, MatchListItem } from '@krikbuzz/con
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { save } from '../../shared/offline/saved.ts';
 import { renderWithProviders, urlOf } from '../../test/render.tsx';
 import { makeBall } from '../feed/test-balls.ts';
 import { MatchScreen, OPENING_BALLS } from './MatchScreen.tsx';
@@ -174,6 +175,28 @@ describe('MatchScreen', () => {
 
     expect(screen.getByText(/reconnecting/i)).toBeInTheDocument();
     expect(screen.getByText('101/2')).toBeInTheDocument();
+  });
+
+  it('opens with no network on the last scorecard it saw, saying when that was (phase 8)', async () => {
+    const savedAt = Date.now() - 3_600_000; // an hour ago
+    save('matches', { matches: [demo] }, savedAt);
+    save('scorecard/demo', makeScorecard({ current: { innings: 1, strikerId: 'p1', nonStrikerId: 'p2', bowlerId: 'q6' } }), savedAt);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const { client } = renderScreen();
+    await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));
+    server.drop(); // no network: the socket cannot open
+    // Only once both fetches have failed: the saved copy must survive the error, not just come first.
+    await waitFor(() => {
+      expect(client.getQueryState(['matches'])?.status).toBe('error');
+      expect(client.getQueryState(['scorecard', 'demo'])?.status).toBe('error');
+    });
+
+    const banner = await screen.findByText(/You're offline/);
+    expect(banner).toHaveTextContent(`Last updated ${new Date(savedAt).toLocaleTimeString()}`);
+    expect(screen.getByText('100/2')).toBeInTheDocument();
+    expect(screen.getAllByText('MUM').length).toBeGreaterThan(0);
   });
 
   it('fetches the match again when an innings ends, to learn the new batting side', async () => {

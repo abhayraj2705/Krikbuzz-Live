@@ -14,5 +14,7 @@ vi.mock('canvas-confetti', () => {
 
 afterEach(() => {
   cleanup();
+  // The app saves replies on the device for offline use: one test's copy must not open the next.
+  localStorage.clear();
   vi.restoreAllMocks();
 });

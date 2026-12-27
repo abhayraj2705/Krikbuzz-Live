@@ -87,7 +87,7 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
     },
   });
   const latest = feed.balls.at(-1) ?? null;
-  const { data: card } = useScorecard(matchId);
+  const { data: card, dataUpdatedAt: cardAt } = useScorecard(matchId);
   const boardRef = useRef<HTMLDivElement>(null);
 
   // Only a ball that arrived live is celebrated, never one replayed on connecting.
@@ -189,7 +189,8 @@ export function MatchScreen({ matchId, refreshDelayMs = REFRESH_AFTER_OVER_MS }:
         <AccountMenu page="match" />
       </header>
       <MatchSwitcher matchId={matchId} latest={latest} />
-      <ConnectionBanner status={feed.status} lastBallAt={feed.lastBallAt} />
+      {/* Offline, the newer of the last live ball and the scorecard, which may be a saved copy from an earlier visit. */}
+      <ConnectionBanner status={feed.status} lastBallAt={Math.max(feed.lastBallAt ?? 0, cardAt) || null} />
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:gap-8 lg:px-4 lg:pb-4">
         {/* On a phone the feed's panel is in this column and the others are outside it. The column grows only for
             the feed: growing beside another panel halves the height, and the board spills over that panel. */}

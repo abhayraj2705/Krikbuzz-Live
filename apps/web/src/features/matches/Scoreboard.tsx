@@ -194,7 +194,9 @@ export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [], 
       </div>
     );
   }
-  if (isError) {
+  // A failed fetch with a score already on screen, or saved from an earlier visit, keeps showing that score:
+  // the banner above says how old it is.
+  if (isError && match === undefined) {
     return (
       <div className="p-4">
         <ErrorState message="We couldn't load the score. Check your connection, then try again." onRetry={() => void refetch()} />
