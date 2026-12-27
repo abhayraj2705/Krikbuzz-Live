@@ -50,10 +50,10 @@ it('streams live balls with increasing seq', async () => {
   expect(contiguous(seqs(messages))).toBe(true);
   // Since phase 6, a live AI line may arrive between balls, but never before its ball: a ball still to come
   // carries its newest line. A client that joins live may get the line for the ball current when it joined.
-  // Since phase 7, chat shares the socket; it has no seq and is not part of the feed.
+  // Since phase 7, chat and cheers share the socket; they have no seq and are not part of the feed.
   const lined = new Set<number>();
   for (const m of messages) {
-    if (m.type === 'chat' || m.type === 'chat_retracted') continue;
+    if (['chat', 'chat_retracted', 'cheer'].includes(m.type)) continue;
     if (m.type === 'ball') expect(lined.has(m.seq!)).toBe(false);
     else {
       expect(m.type).toBe('commentary');
