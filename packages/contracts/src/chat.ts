@@ -48,3 +48,25 @@ export interface ChatRetractedEvent {
   matchId: string;
   id: string;
 }
+
+// ---- Cheers: one-tap reactions that float up everyone's chat. Never stored.
+
+/** The cheers fans can send, with what a screen reader calls each. A fixed list, so none needs moderating. */
+export const CHEERS = { '🔥': 'Fire', '👏': 'Applause', '😮': 'Wow', '😭': 'Heartbreak', '🎉': 'Party' } as const;
+export type Cheer = keyof typeof CHEERS;
+/** Cheers per fan in any 10 seconds. */
+export const CHEERS_PER_WINDOW = 10;
+
+export const CheerBody = z.object({ cheer: z.enum(Object.keys(CHEERS) as [Cheer, ...Cheer[]]) });
+
+/** On the WebSocket: a fan just cheered. Missed ones are gone for good, which is fine. */
+export interface CheerEvent {
+  type: 'cheer';
+  matchId: string;
+  cheer: Cheer;
+}
+
+/** POST /cheers, 202. */
+export interface CheerReply {
+  cheer: Cheer;
+}

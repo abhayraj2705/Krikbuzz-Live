@@ -7,11 +7,11 @@ import { useSignOutOn401 } from '../auth/useSignOutOn401.ts';
 export const ADMIN_KEY = 'admin';
 
 /** Refreshed every 5 s, so the last ball's age shows at a glance whether the match is still running. */
-export function useAdminOverview() {
+export function useAdminOverview(matchId: string) {
   const { token, user } = useAuth();
   const query = useQuery({
-    queryKey: [ADMIN_KEY, 'overview', user?.id],
-    queryFn: () => getJson<AdminOverview>('/api/admin/overview', { headers: authHeader(token) }),
+    queryKey: [ADMIN_KEY, 'overview', matchId, user?.id],
+    queryFn: () => getJson<AdminOverview>(`/api/admin/overview?match=${matchId}`, { headers: authHeader(token) }),
     enabled: user?.role === 'admin',
     refetchInterval: 5000,
   });

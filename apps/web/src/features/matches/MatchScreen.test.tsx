@@ -1,4 +1,4 @@
-import type { BallMessage, MatchListItem } from '@krikbuzz/contracts';
+import type { BallMessage, LeaderboardEntry, MatchListItem } from '@krikbuzz/contracts';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
@@ -71,7 +71,7 @@ const ball = (seq: number, facts: Partial<BallMessage> = {}) =>
 
 const renderScreen = (refreshDelayMs?: number) => renderWithProviders(<MatchScreen matchId="demo" refreshDelayMs={refreshDelayMs} />);
 
-const leaderboardCalls = () => fetchMock.mock.calls.filter(([url]) => urlOf(url).includes('/leaderboard')).length;
+const leaderboardCalls = () => fetchMock.mock.calls.filter(([url]) => urlOf(url).endsWith('/leaderboard')).length;
 
 let fetchMock: MockInstance<typeof fetch>;
 
@@ -227,5 +227,52 @@ describe('MatchScreen', () => {
     server.send(ball(121, { overComplete: true }));
     server.send(ball(122)); // must not cancel the refresh
     await waitFor(() => expect(leaderboardCalls()).toBe(2));
+  });
+
+  it('announces the leaderboard winner after the last ball, even though the next match has begun', async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const entry = (rank: number, name: string, points: number): LeaderboardEntry => ({ rank, userId: name, name, points, exact: 1 });
+    const usual = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url, init) =>
+      urlOf(url).endsWith('/leaderboard?loop=3')
+        ? Promise.resolve(new Response(JSON.stringify({ loop: 3, leaderboard: [entry(1, 'Asha', 43), entry(2, 'Ravi', 20)], me: null })))
+        : usual(url, init),
+    );
+    renderScreen(50);
+    await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));
+    server.open();
+    act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'reset', reason: 'ahead', head: 120 }) }));
+    server.send(ball(121));
+    now += 2500;
+    server.send(ball(122, { innings: 2, overComplete: true, inningsComplete: true, matchComplete: true }));
+    server.send(ball(123, { loop: 4, over: 1 }));
+
+    const card = await screen.findByRole('status', { name: 'Leaderboard winner' });
+    expect(card).toHaveTextContent('Asha wins!');
+    expect(card).toHaveTextContent('43 pts');
+    // The chat and the leaderboard keep it.
+    expect(screen.getAllByText(/Asha won match 3's leaderboard with 43 points/)).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('status', { name: 'Leaderboard winner' })).toBeNull();
+  });
+
+  it('floats a cheer up the chat while it is open', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); // a phone
+    renderScreen();
+    await waitFor(() => expect(FakeWebSocket.all.length).toBeGreaterThan(0));
+    server.open();
+    const cheer = () => act(() => server.socket.onmessage?.({ data: JSON.stringify({ type: 'cheer', matchId: 'demo', cheer: '🔥' }) }));
+    cheer();
+    expect(screen.queryByText('🔥')).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+    cheer();
+    expect(screen.getByText('🔥')).toBeInTheDocument();
+  });
+
+  it('says so when there is no such match, with the way to the live ones', async () => {
+    renderWithProviders(<MatchScreen matchId="nope" />);
+    expect(await screen.findByRole('heading', { name: 'There is no such match' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See the live matches' })).toHaveAttribute('href', '/');
   });
 });

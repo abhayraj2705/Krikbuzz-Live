@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createCommentator, createLlmClient } from '@krikbuzz/ai';
-import { DEMO_TEAMS, seededRng, simulate } from '@krikbuzz/cricket';
+import { type Fixture, FIXTURES, seededRng, simulate } from '@krikbuzz/cricket';
 import { connect } from '@krikbuzz/store';
 import { createLiveCommentary } from './commentary/live-commentary.ts';
 import { loadConfig } from './config/env.ts';
@@ -31,39 +31,52 @@ const live =
 if (live) console.log(`Live commentary from ${config.llm!.provider} (${config.llm!.model})`);
 else if (config.llm) console.warn('Live commentary needs REDIS_URL to reach the hubs: using the line bank only');
 else console.log('Commentary from the line bank only');
-const rng = seededRng(randomInt(2 ** 31));
-const worker = new MatchWorker({
-  client: store.client,
-  db: store.db,
-  matchId: 'demo',
-  teams: DEMO_TEAMS,
-  simulate: (state) => simulate(state, rng),
-  now: Date.now,
-  log: (message, error) => console.error(message, error ?? ''),
-  publish: publisher?.publish,
-  afterBall: live ? (ball, teams) => void live.start(ball, teams) : undefined,
-});
-
-const scorer = createOverScorer({ db: store.db, matchId: 'demo', now: Date.now });
-/** Scoring runs after the ball is stored and published, so it never delays the feed. A failure waits for the next ball. */
-const score = () => scorer.sweep().catch((error: unknown) => console.error('Scoring failed', error));
-await score(); // overs a previous run left unscored
-
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
+const pause = (ms: number) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {});
 
-console.log(`Bowling a ball every ${config.tickMs} ms`);
-await runForever(
-  async () => {
-    await worker.tick();
-    await score();
-  },
-  {
-    tickMs: config.tickMs,
+/** One match: its own worker, scorer and clock, so a slow or failing match never holds up another. */
+function createMatch({ id, teams }: Fixture) {
+  const rng = seededRng(randomInt(2 ** 31));
+  // The AI writes for the demo only. Every match would use up the daily cap three times as fast, and leave
+  // the demo on bank lines for most of the day.
+  const useAi = live && id === 'demo';
+  const worker = new MatchWorker({
+    client: store.client,
+    db: store.db,
+    matchId: id,
+    teams,
+    simulate: (state) => simulate(state, rng),
     now: Date.now,
-    sleep: (ms) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {}),
-    signal: stop.signal,
-  },
+    log: (message, error) => console.error(`[${id}] ${message}`, error ?? ''),
+    publish: publisher?.publish,
+    afterBall: useAi ? (ball, sides) => void live.start(ball, sides) : undefined,
+  });
+  const scorer = createOverScorer({ db: store.db, matchId: id, now: Date.now });
+  /** Scoring runs after the ball is stored and published, so it never delays the feed. A failure waits for the next ball. */
+  const score = () => scorer.sweep().catch((error: unknown) => console.error(`[${id}] Scoring failed`, error));
+  return { worker, score };
+}
+
+const matches = FIXTURES.map(createMatch);
+// One after another, so matches created now are stored, and so listed, in fixture order.
+for (const { worker, score } of matches) {
+  await worker.recover().catch((error: unknown) => console.error('Start-up recovery failed; the first tick retries', error));
+  await score(); // overs a previous run left unscored
+}
+
+console.log(`${matches.length} matches, each with a ball every ${config.tickMs} ms`);
+await Promise.all(
+  matches.map(async ({ worker, score }, i) => {
+    await pause((config.tickMs * i) / matches.length); // spread out, so the matches never all bowl at once
+    await runForever(
+      async () => {
+        await worker.tick();
+        await score();
+      },
+      { tickMs: config.tickMs, now: Date.now, sleep: pause, signal: stop.signal },
+    );
+  }),
 );
 await publisher?.close();
 await store.close();

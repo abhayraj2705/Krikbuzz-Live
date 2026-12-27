@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** Two pages only, so a router library would be more than this needs: the path, and pushState to change it. */
+/** Three pages only, so a router library would be more than this needs: the path, and pushState to change it. */
 const EVENT = 'krikbuzz:navigate';
 
 function subscribe(onChange: () => void) {
@@ -11,6 +11,9 @@ function subscribe(onChange: () => void) {
     window.removeEventListener(EVENT, onChange);
   };
 }
+
+/** The address of a match's page. */
+export const matchPath = (matchId: string) => `/match/${matchId}`;
 
 /** The current path, kept up to date on links, back and forward. */
 export function usePath(): string {

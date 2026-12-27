@@ -47,7 +47,7 @@ const message = (id: string, text: string, extra: Partial<AdminChatMessage> = {}
 function api(handlers: { overview?: () => Response; chat?: AdminChatMessage[]; retract?: () => Response } = {}) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const path = urlOf(input);
-    if (path === '/api/admin/overview') return Promise.resolve(handlers.overview?.() ?? json(overview()));
+    if (path === '/api/admin/overview?match=demo') return Promise.resolve(handlers.overview?.() ?? json(overview()));
     if (path === '/api/admin/matches/demo/chat') return Promise.resolve(json({ messages: handlers.chat ?? [] }));
     if (path.endsWith('/retract') && init?.method === 'POST') return Promise.resolve(handlers.retract?.() ?? json({ id: 'm1', removed: true }));
     if (path === '/api/matches/demo/simulate') return Promise.resolve(json({ matchId: 'demo', status: 'already running' }));
@@ -80,7 +80,7 @@ describe('navigation', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Admin page' }));
     expect(location.pathname).toBe('/admin');
     expect(await screen.findByRole('heading', { name: 'Match' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('link', { name: 'Back to the match' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Back to the matches' }));
     expect(location.pathname).toBe('/');
     expect(screen.getByRole('link', { name: 'Admin page' })).toBeInTheDocument();
   });

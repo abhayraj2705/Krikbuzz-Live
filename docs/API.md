@@ -21,9 +21,10 @@ Every error looks like this:
 | `GET /api/matches/:id/leaderboard?loop=` | optional | 200 `{loop, leaderboard, me}` | 400, 404 |
 | `GET /api/matches/:id/chat` | none | 200 `{messages}` | 404 |
 | `POST /api/matches/:id/chat` `{text}` | fan | 201 `{message}` | 400, 401, 404, 422 `MESSAGE_BLOCKED` or `MESSAGE_UNCHECKED`, 429 `TOO_MANY_MESSAGES` |
+| `POST /api/matches/:id/cheers` `{cheer}` | fan | 202 `{cheer}` | 400, 401, 404, 429 `TOO_MANY_CHEERS` |
 | `POST /api/matches/:id/ask` `{question}` | fan | 200 `{answer, …}` | 400, 401, 404, 429 `TOO_MANY_QUESTIONS` |
-| `POST /api/matches/demo/simulate` | admin | 200 `{matchId, status}` | 401 `UNAUTHENTICATED`, 403 `ADMIN_ONLY`, 404 |
-| `GET /api/admin/overview` | admin | 200, see Admin | 401, 403 |
+| `POST /api/matches/:id/simulate` | admin | 200 `{matchId, status}` | 401 `UNAUTHENTICATED`, 403 `ADMIN_ONLY`, 404 |
+| `GET /api/admin/overview?match=` | admin | 200, see Admin | 401, 403 |
 | `GET /api/admin/matches/:id/chat` | admin | 200 `{messages}` | 401, 403, 404 |
 | `POST /api/admin/chat/:messageId/retract` | admin | 200 `{id, removed}` | 401, 403, 404 `MESSAGE_NOT_FOUND` |
 
@@ -39,7 +40,7 @@ Each entry in `matches` has `id`, `name`, `status`, `teams`, `lastSeq`, `loop`, 
 
 - `score` is `{runs, wickets, legalBalls, overs, runRate, target}`. `overs` counts legal balls only, such as `"14.4"`.
 - `nextOver` is `{loop, innings, over}`: the over fans should predict.
-- The demo plays forever. Each full match is one `loop`, and the next starts on the next ball. The side batting first alternates.
+- Three matches are played at once: `demo`, `kol-del` and `blr-hyd`, always listed in that order. Each plays forever, on its own `seq` and `loop`. Each full match is one `loop`, and the next starts on the next ball. The side batting first alternates.
 
 ## Balls
 
@@ -163,11 +164,15 @@ A prediction:
 
 `GET /api/matches/:id/chat` returns the newest 50 visible messages, oldest first, to anyone. Messages expire after 24 hours.
 
+### Cheers
+
+`POST /api/matches/:id/cheers` with `{"cheer": "🔥"}`: one of 🔥 👏 😮 😭 🎉. It is sent to every fan of the match as `{"type":"cheer","matchId":"demo","cheer":"🔥"}` and never stored, so there is nothing to fetch or replay. 10 in any 10 seconds per fan, counted apart from messages.
+
 ## Admin
 
 Every `/api/admin` route is for admins: 401 without a token, 403 `ADMIN_ONLY` for a fan. The role is read from the database on each request.
 
-- `GET /api/admin/overview`: the demo match (`loop`, `lastSeq`, `innings`, `score`, `complete`, `lastBallAt`), the AI provider and model (null with no key), Ask's and moderation's calls today against their caps, balls today and how many have a live AI line, chat posted, awaiting recheck and removed in the last 24 hours, and the number of fans and admins. `serverTime` lets a client work out the last ball's age without trusting its own clock.
+- `GET /api/admin/overview`: one match, `demo` unless `?match=` names another (`loop`, `lastSeq`, `innings`, `score`, `complete`, `lastBallAt`), the AI provider and model (null with no key), Ask's and moderation's calls today against their caps, balls today and how many have a live AI line, chat posted, awaiting recheck and removed in the last 24 hours, and the number of fans and admins. `serverTime` lets a client work out the last ball's age without trusting its own clock.
 - `GET /api/admin/matches/:id/chat`: the newest 100 messages, newest first, removed ones included, each with `status` (`visible` or `retracted`) and `awaitingRecheck`.
 - `POST /api/admin/chat/:messageId/retract`: removes a message for everyone, who get `chat_retracted` on the WebSocket. `removed` is false if it was already removed; nothing is sent again.
 

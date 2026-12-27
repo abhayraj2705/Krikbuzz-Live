@@ -1,4 +1,4 @@
-import type { BallMessage, ChatEvent, ChatRetractedEvent, CommentaryMessage, ResetMessage } from '@krikbuzz/contracts';
+import type { BallMessage, ChatEvent, ChatRetractedEvent, CheerEvent, CommentaryMessage, ResetMessage } from '@krikbuzz/contracts';
 
 /** connecting: the first attempt. live: open. reconnecting: trying again. offline: the browser has no network. */
 export type FeedStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
@@ -20,6 +20,8 @@ export interface FeedListener {
   onChat?(event: ChatEvent): void;
   /** A posted chat message that a later check flagged. */
   onChatRetracted?(event: ChatRetractedEvent): void;
+  /** A fan just cheered. Never stored or replayed. */
+  onCheer?(event: CheerEvent): void;
   onStatus(status: FeedStatus): void;
 }
 
@@ -154,6 +156,7 @@ export class FeedConnection {
     else if (type === 'commentary') this.#onCommentary(message as CommentaryMessage);
     else if (type === 'chat') this.#onChat(message as ChatEvent);
     else if (type === 'chat_retracted') this.#onChatRetracted(message as ChatRetractedEvent);
+    else if (type === 'cheer') this.#o.listener.onCheer?.(message as CheerEvent);
   }
 
   #onChat(event: ChatEvent) {

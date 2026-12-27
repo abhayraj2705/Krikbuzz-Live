@@ -1,4 +1,13 @@
-import { CHAT_MESSAGES_PER_WINDOW, CHAT_WINDOW_MS, ChatBody, type ChatListReply, type ChatPostReply } from '@krikbuzz/contracts';
+import {
+  CHAT_MESSAGES_PER_WINDOW,
+  CHAT_WINDOW_MS,
+  ChatBody,
+  type ChatListReply,
+  type ChatPostReply,
+  CheerBody,
+  type CheerReply,
+  CHEERS_PER_WINDOW,
+} from '@krikbuzz/contracts';
 import { type Request, Router } from 'express';
 import { HttpError } from '../../common/http-error.ts';
 import { createSlidingRateLimit } from '../../common/rate-limit.ts';
@@ -16,6 +25,8 @@ type MatchRequest = Request<{ id: string }>;
 export function chatRoutes(service: ChatService, guards: AuthGuards, now: () => number) {
   const router = Router();
   const limit = createSlidingRateLimit({ max: CHAT_MESSAGES_PER_WINDOW, windowMs: CHAT_WINDOW_MS, now });
+  // Apart from the message limit, so cheering a six never stops a fan from talking.
+  const cheerLimit = createSlidingRateLimit({ max: CHEERS_PER_WINDOW, windowMs: CHAT_WINDOW_MS, now });
 
   router.get('/:id/chat', async (req: MatchRequest, res) => {
     const reply: ChatListReply = { messages: await service.list(req.params.id) };
@@ -33,6 +44,16 @@ export function chatRoutes(service: ChatService, guards: AuthGuards, now: () => 
     }
     const reply: ChatPostReply = { message: await service.post(req.params.id, res.locals.user!, text) };
     res.status(201).json(reply);
+  });
+
+  router.post('/:id/cheers', guards.requireUser, async (req: MatchRequest, res) => {
+    const { cheer } = validate(CheerBody, req.body);
+    if (!cheerLimit.take(res.locals.user!._id.toHexString())) {
+      throw new HttpError(429, 'TOO_MANY_CHEERS', 'Easy! Give the next cheer a moment.');
+    }
+    await service.cheer(req.params.id, cheer);
+    const reply: CheerReply = { cheer };
+    res.status(202).json(reply);
   });
 
   return router;

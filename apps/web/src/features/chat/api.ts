@@ -1,4 +1,4 @@
-import type { ChatListReply, ChatMessage, ChatPostReply } from '@krikbuzz/contracts';
+import type { ChatListReply, ChatMessage, ChatPostReply, Cheer, CheerReply } from '@krikbuzz/contracts';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, sendJson } from '../../shared/api/http.ts';
 import { useAuth } from '../auth/auth-context.ts';
@@ -34,6 +34,16 @@ export function removeChatMessage(client: QueryClient, matchId: string, id: stri
   client.setQueryData<ChatListReply>(chatKey(matchId), (reply) =>
     reply && { messages: reply.messages.filter((m) => m.id !== id) },
   );
+}
+
+/** Sends a cheer. It shows when it comes back on the WebSocket, as it does for everyone else. */
+export function useCheer(matchId: string) {
+  const { token } = useAuth();
+  const mutation = useMutation({
+    mutationFn: (cheer: Cheer) => sendJson<CheerReply>('POST', `/api/matches/${matchId}/cheers`, { cheer }, token),
+  });
+  useSignOutOn401(mutation.error);
+  return mutation;
 }
 
 export function useSendChat(matchId: string) {

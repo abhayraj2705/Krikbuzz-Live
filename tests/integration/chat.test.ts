@@ -193,6 +193,36 @@ describe('POST /api/matches/:id/chat', () => {
   });
 });
 
+describe('POST /api/matches/:id/cheers', () => {
+  const cheer = (matchId: string, body: unknown, token?: string) => call('POST', `/api/matches/${matchId}/cheers`, body, token);
+
+  it('sends a cheer to that match only, and stores nothing', async () => {
+    const matchId = await newMatch();
+    expect((await cheer(matchId, { cheer: '🔥' }, await newFan())).status).toBe(202);
+    expect(sent).toEqual([{ matchId, message: { type: 'cheer', matchId, cheer: '🔥' } }]);
+    expect(await collections(database.db).messages.countDocuments({ matchId })).toBe(0);
+  });
+
+  it('is for signed-in fans, for a match that exists, and only takes the listed cheers', async () => {
+    const matchId = await newMatch();
+    const token = await newFan();
+    expect((await cheer(matchId, { cheer: '🔥' })).status).toBe(401);
+    expect((await cheer(matchId, { cheer: 'anything' }, token)).status).toBe(400);
+    expect((await cheer('nope', { cheer: '🔥' }, token)).status).toBe(404);
+    expect(sent).toEqual([]);
+  });
+
+  it('allows 10 in any 10 seconds, apart from the message limit', async () => {
+    const matchId = await newMatch();
+    const token = await newFan();
+    for (let i = 0; i < 10; i++) expect((await cheer(matchId, { cheer: '👏' }, token)).status).toBe(202);
+    const next = await cheer(matchId, { cheer: '👏' }, token);
+    expect(next.status).toBe(429);
+    expect(next.body.error.code).toBe('TOO_MANY_CHEERS');
+    expect((await post(matchId, 'still talking', token)).status).toBe(201);
+  });
+});
+
 describe('GET /api/matches/:id/chat', () => {
   it('lists the newest 50 visible messages, oldest first, to anyone', async () => {
     const matchId = await newMatch();
