@@ -43,8 +43,8 @@ function tally(balls: BallFacts[], innings: number) {
 }
 
 describe('inningsHighlights', () => {
-  it('picks the top batter, the best bowler and the costliest over, matching the stored balls', () => {
-    fc.assert(
+  it('picks the top batter, the best bowler and the costliest over, matching the stored balls', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 2 ** 31 - 1 }), fc.constantFrom<1 | 2>(1, 2), (seed, innings) => {
         const { state, balls } = playMatch(seed);
         const summary = inningsHighlights(state, innings, balls);
