@@ -36,7 +36,7 @@ function Plates({ runs, wickets }: { runs: number; wickets: number }) {
         <span
           key={`${i}-${digit}`}
           aria-hidden="true"
-          className="flex h-12 w-9 items-center justify-center rounded-sm bg-board-deep text-4xl leading-none text-chalk sm:h-16 sm:w-11 sm:text-6xl"
+          className="flex h-10 w-8 items-center justify-center rounded-sm bg-board-deep text-3xl leading-none text-chalk sm:h-16 sm:w-11 sm:text-6xl"
         >
           {digit}
         </span>
@@ -44,7 +44,7 @@ function Plates({ runs, wickets }: { runs: number; wickets: number }) {
       <span aria-hidden="true" className="pb-1 pl-0.5 text-2xl leading-none text-chalk-dim sm:text-3xl">
         /
       </span>
-      <span aria-hidden="true" className="flex h-9 w-7 items-center justify-center rounded-sm bg-board-deep text-2xl leading-none text-chalk sm:h-10 sm:w-8 sm:text-3xl">
+      <span aria-hidden="true" className="flex h-8 w-6 items-center justify-center rounded-sm bg-board-deep text-xl leading-none text-chalk sm:h-10 sm:w-8 sm:text-3xl">
         {wickets}
       </span>
     </span>
@@ -78,7 +78,7 @@ function Side({ team, batting, won, score }: SideProps) {
         </div>
       ) : (
         <p className="flex items-baseline gap-2 font-board">
-          <span className="text-3xl font-semibold text-chalk-dim">
+          <span className="text-2xl font-semibold text-chalk-dim sm:text-3xl">
             {score.wickets === null ? String(score.runs) : `${score.runs}/${score.wickets}`}
           </span>
           {score.overs && <span className="text-lg text-chalk-dim">{`(${score.overs})`}</span>}
@@ -91,7 +91,7 @@ function Side({ team, batting, won, score }: SideProps) {
 /** Batters as a ground's board shows them: name and runs, with balls beside. The bowler in overs-maidens-runs-wickets. */
 function CreaseBoard({ crease }: { crease: Crease }) {
   return (
-    <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+    <div className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
       <table className="w-full">
         <caption className="sr-only">Batters at the crease</caption>
         <thead className="sr-only">
@@ -214,7 +214,7 @@ export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [] }
   const winner = match.complete ? match.result?.winnerTeamId : undefined;
 
   return (
-    <section aria-label="Scoreboard" className="flex flex-col gap-4 p-4 sm:p-5">
+    <section aria-label="Scoreboard" className="flex flex-col gap-2 px-4 py-3 sm:gap-4 sm:p-5">
       <h2 className="sr-only">{match.name}</h2>
       <p className="flex items-center gap-3 text-sm text-chalk-dim">
         {match.complete ? (
@@ -228,7 +228,7 @@ export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [] }
         <span>{`Match ${match.loop}, ${ORDINAL[match.innings]} innings`}</span>
       </p>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1 sm:gap-3">
         {match.teams.map((team, i) => (
           <Side
             key={team.id}
@@ -240,7 +240,7 @@ export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [] }
         ))}
       </div>
 
-      <div className="flex flex-col gap-1 border-t border-chalk/15 pt-3">
+      <div className="flex flex-col border-t border-chalk/15 pt-2 sm:gap-1 sm:pt-3">
         {match.complete && match.result ? (
           <p className="text-lg font-semibold text-chalk">{match.result.text}</p>
         ) : need !== null ? (
@@ -266,13 +266,13 @@ export function Scoreboard({ matchId, latest = null, thisOver = [], balls = [] }
       </div>
 
       {crease && crease.batters.length > 0 && (
-        <div className="border-t border-chalk/15 pt-3">
+        <div className="border-t border-chalk/15 pt-2 sm:pt-3">
           <CreaseBoard crease={crease} />
         </div>
       )}
 
       {over.length > 0 && (
-        <div className="border-t border-chalk/15 pt-3">
+        <div className="border-t border-chalk/15 pt-2 sm:pt-3">
           <ThisOver balls={over} />
         </div>
       )}
