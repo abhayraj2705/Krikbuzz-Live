@@ -93,8 +93,8 @@ export function checkSummaryLine(raw: string, template: string, allowed: LineNam
   }
   // A capitalised word must be one of the names given, so no player or team can be invented. At the start of
   // a sentence it may also be a common word, such as "The" or "What".
-  for (const match of line.matchAll(/[A-Z][a-zA-Z'-]+/g)) {
-    const word = match[0];
+  for (const match of line.matchAll(/[A-Z][a-zA-Z'’-]+/g)) {
+    const word = match[0].replace(/['’]s?$/, ''); // Menon's, Monsoons'
     if (own.has(word.toLowerCase())) continue;
     const before = line.slice(0, match.index).trimEnd();
     const startsSentence = before === '' || /[.!?:;]$/.test(before);

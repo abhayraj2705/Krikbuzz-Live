@@ -83,6 +83,12 @@ describe('checkSummaryLine', () => {
     expect(checkSummaryLine('What a knock! Kohli would be proud: Menon made 68 off 41 balls with 4 sixes.', template, allowed)).toMatch(/Kohli/);
   });
 
+  it("accepts a given name in the possessive, such as Menon's or the Monsoons'", () => {
+    expect(checkSummaryLine("Menon's 68 off 41 balls, with 4 sixes, carried the Monsoons' innings.", template, allowed)).toBeNull();
+    expect(checkSummaryLine('Menon’s 68 off 41 balls, with 4 sixes, led the way.', template, allowed)).toBeNull();
+    expect(checkSummaryLine("Menon's 68 off 41 balls, with 4 sixes, outshone Shah's effort.", template, allowed)).toMatch(/Shah/);
+  });
+
   it('rejects a line that leaves out who did it, or runs long', () => {
     expect(checkSummaryLine('Top score: 68 off 41 balls with 4 sixes.', template, allowed)).toMatch(/Menon/);
     expect(checkSummaryLine(`Menon made 68 off 41 balls with 4 sixes ${'and kept going '.repeat(12)}.`, template, allowed)).toMatch(/long/);
