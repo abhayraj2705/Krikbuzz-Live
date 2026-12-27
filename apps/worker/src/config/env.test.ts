@@ -43,3 +43,9 @@ it.each([
 ])('refuses to start with %s', (_label, env, message) => {
   expect(() => loadConfig(env)).toThrow(message);
 });
+
+it('starts with every optional setting passed as empty text, as Docker Compose does for one left out', () => {
+  const env = { MONGO_URL: 'x' };
+  expect(loadConfig({ ...env, TICK_MS: '', REDIS_URL: '', VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '', VAPID_SUBJECT: '' })).toEqual(loadConfig(env));
+  expect(() => loadConfig({ MONGO_URL: '' })).toThrow(/MONGO_URL/);
+});
